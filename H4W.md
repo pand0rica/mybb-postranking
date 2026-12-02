@@ -32,9 +32,18 @@ against inline colors and widths; colors still come from the tokens above.
 
 ## One-off tool: `tools/map-deleted-characters.php`
 
-Maps characters deleted before the plugin captured deletions to their main account, using the
-Character Archive plugin (`rpg_char_archive`). Not part of the plugin upload; run it via CLI from the
-MyBB root or a sub directory. Default is a dry run, `--write` applies, `--overwrite` also replaces
-entries that name another owner. Recovered characters are skipped, names without posts of deleted
-accounts are not written, names archived for several owners are reported and skipped. New entries
-carry no groups (like manual ACP entries) and count in every ranking that includes deleted characters.
+Restores owner (`main_uid`) and player name (`player_name`) of characters deleted before the plugin
+captured deletions, from everything the board still knows. Not part of the plugin upload; run it via
+CLI from the MyBB root or a sub directory. Default is a dry run, `--write` applies, `--overwrite` also
+replaces owners and player names that differ. `--field=N` picks the player name profile field
+(default: setting `postranking_player_field`), `--ip-min=N` the number of shared IP addresses for
+grouping and hints (default 2), `--all-forums` also handles names without posts in a ranking forum.
+Needs the `player_name` column (deactivate/activate the plugin once).
+
+Sources: stored entries, the Character Archive (`rpg_char_archive`: owner chain, archived profile
+fields), the player name profile field of existing accounts (a player name used by exactly one
+existing main account maps to it). Names still without owner and player name are listed as open,
+grouped by a shared deleted main account or shared post IP addresses, with existing main accounts
+sharing IPs as hints. They get an entry without owner and player name, so they count and show as
+"User*in unbekannt" in rankings per person until an owner is set in the ACP. IP hints are never written. New entries carry no groups (like manual ACP
+entries) and count in every ranking that includes deleted characters.
