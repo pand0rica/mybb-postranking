@@ -20,6 +20,7 @@ $l['postranking_chara_posts_one'] = "1 post";
 $l['postranking_chara_share'] = "{1} %";
 $l['postranking_chara_share_below_one'] = "&lt; 1 %";
 $l['postranking_deleted_badge'] = "deleted";
+$l['postranking_unknown_user'] = "Unknown user";
 $l['postranking_empty'] = "There are no entries for this period yet.";
 $l['postranking_full_ranking'] = "Full ranking";
 $l['postranking_count_note'] = "Counting: {1}, {2}.";

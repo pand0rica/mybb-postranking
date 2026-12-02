@@ -21,6 +21,8 @@ $l['setting_postranking_stats_forums'] = "Forums of the overall statistics";
 $l['setting_postranking_stats_forums_desc'] = "Forums whose posts count for the overall statistics. Select none to use the forums of all active rankings.";
 $l['setting_postranking_stats_since'] = "Fixed forum start";
 $l['setting_postranking_stats_since_desc'] = "Date shown as \"Together since\" in the overall statistics, as YYYY-MM-DD or YYYY-MM (shows only month and year). Leave empty to use the date of the first post in the statistics forums.";
+$l['setting_postranking_player_field'] = "Profile field for the player name";
+$l['setting_postranking_player_field_desc'] = "ID of the profile field that holds the name of the person behind the accounts (e.g. 5 for fid5). When an account is deleted, the player name of its main account is stored, so rankings per person can still name the person once every account is gone. 0 turns this off.";
 
 // Admin log
 $l['admin_log_tools_postranking_add'] = "Created ranking \"{1}\" (#{2})";
@@ -152,6 +154,9 @@ $l['postranking_deleted_form_name'] = "Name";
 $l['postranking_deleted_form_name_desc'] = "Exactly as it appears as the author of the old posts.";
 $l['postranking_deleted_form_owner'] = "Main account";
 $l['postranking_deleted_form_owner_desc'] = "User name of the main account the character belonged to. Leave empty to list the character on its own in rankings per person.";
+$l['postranking_deleted_form_player'] = "Player name";
+$l['postranking_deleted_form_player_desc'] = "Name of the person who played the character. Rankings per person show it when the main account no longer exists, and group deleted characters with the same player name.";
+$l['postranking_deleted_col_player'] = "Player name";
 $l['postranking_deleted_form_info'] = "Entry";
 $l['postranking_deleted_added'] = "The deleted character was added.";
 $l['postranking_deleted_updated'] = "The deleted character was updated.";

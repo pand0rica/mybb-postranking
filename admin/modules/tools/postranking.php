@@ -473,7 +473,7 @@ function postranking_acp_render_form(array $form, string $url, string $button): 
 /**
  * Renders the add / edit form for a deleted character.
  *
- * @param array      $form   username, owner (user name of the main account).
+ * @param array      $form   username, owner (user name of the main account), player_name.
  * @param string     $url    Form action URL (HTML escaped).
  * @param array|null $entry  Stored entry when editing (for the read-only info row).
  */
@@ -496,6 +496,14 @@ function postranking_acp_render_deleted_form(array $form, string $url, ?array $e
         $html->generate_text_box('owner', $form['owner'], ['id' => 'owner']),
         'owner'
     );
+    if (postranking_has_player_name_column()) {
+        $container->output_row(
+            $lang->postranking_deleted_form_player,
+            $lang->postranking_deleted_form_player_desc,
+            $html->generate_text_box('player_name', $form['player_name'], ['id' => 'player_name']),
+            'player_name'
+        );
+    }
 
     if ($entry !== null) {
         $date_format = (string)($mybb->settings['dateformat'] ?? 'd.m.Y');
@@ -566,7 +574,11 @@ if ($action === 'deleted_add' || $action === 'deleted_edit') {
         $form = [
             'username' => trim($mybb->get_input('username')),
             'owner'    => trim($mybb->get_input('owner')),
+            'player_name' => trim($mybb->get_input('player_name')),
         ];
+        if (my_strlen($form['player_name']) > 120) {
+            $form['player_name'] = my_substr($form['player_name'], 0, 120);
+        }
 
         if ($form['username'] === '') {
             $errors[] = $lang->postranking_deleted_error_name;
@@ -598,7 +610,12 @@ if ($action === 'deleted_add' || $action === 'deleted_edit') {
                 'source'           => 'manual',
             ];
             $data['username'] = $form['username'];
+            // An empty owner field keeps a stored main account that no longer exists (its group stays together).
+            if ($owner_uid === 0 && $is_edit && $form['owner'] === '' && $entry['main_uid'] > 0 && !get_user($entry['main_uid'])) {
+                $owner_uid = $entry['main_uid'];
+            }
             $data['main_uid'] = $owner_uid;
+            $data['player_name'] = $form['player_name'];
             $saved_id = postranking_db_save_deleted($data, $is_edit ? $id : 0);
             log_admin_action($form['username'], $saved_id);
             flash_message($is_edit ? $lang->postranking_deleted_updated : $lang->postranking_deleted_added, 'success');
@@ -610,10 +627,10 @@ if ($action === 'deleted_add' || $action === 'deleted_edit') {
             $owner = get_user($entry['main_uid']);
             $owner_name = is_array($owner) ? (string)$owner['username'] : '';
         }
-        $form = ['username' => $entry['username'], 'owner' => $owner_name];
+        $form = ['username' => $entry['username'], 'owner' => $owner_name, 'player_name' => $entry['player_name']];
     } else {
         // Prefilled from the list of unmapped names.
-        $form = ['username' => trim($mybb->get_input('username')), 'owner' => ''];
+        $form = ['username' => trim($mybb->get_input('username')), 'owner' => '', 'player_name' => ''];
     }
 
     $page->add_breadcrumb_item($lang->postranking_tab_deleted, 'index.php?module=tools-postranking&amp;action=deleted');
@@ -675,6 +692,7 @@ if ($action === 'deleted') {
     $table = new Table();
     $table->construct_header($lang->postranking_deleted_col_name);
     $table->construct_header($lang->postranking_deleted_col_owner);
+    $table->construct_header($lang->postranking_deleted_col_player);
     $table->construct_header($lang->postranking_deleted_col_posts, ['class' => 'align_center']);
     $table->construct_header($lang->postranking_deleted_col_source);
     $table->construct_header($lang->options, ['class' => 'align_center']);
@@ -695,6 +713,7 @@ if ($action === 'deleted') {
 
         $table->construct_cell('<strong>' . htmlspecialchars_uni($entry['username']) . '</strong>');
         $table->construct_cell($owner_html);
+        $table->construct_cell($entry['player_name'] !== '' ? htmlspecialchars_uni($entry['player_name']) : '-');
         $table->construct_cell(
             my_number_format($post_counts[my_strtolower($entry['username'])] ?? 0),
             ['class' => 'align_center']
@@ -708,7 +727,7 @@ if ($action === 'deleted') {
         $table->construct_row();
     }
     if (empty($entries)) {
-        $table->construct_cell($lang->postranking_deleted_none, ['colspan' => 5, 'class' => 'align_center']);
+        $table->construct_cell($lang->postranking_deleted_none, ['colspan' => 6, 'class' => 'align_center']);
         $table->construct_row();
     }
     $table->output($lang->postranking_deleted_list_title);

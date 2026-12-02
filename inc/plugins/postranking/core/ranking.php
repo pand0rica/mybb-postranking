@@ -397,20 +397,23 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
     }
 
     if ($where_deleted !== '') {
+        $player_column = postranking_has_player_name_column() ? ', d.player_name' : '';
         $deleted_query = $db->query(
-            'SELECT d.id, d.username, d.main_uid,
+            'SELECT d.id, d.username, d.main_uid, d.old_uid' . $player_column . ',
                     SUM(c.' . $column . ') AS chars, COUNT(*) AS posts' . $words_select . '
              FROM ' . TABLE_PREFIX . 'posts p
              INNER JOIN ' . TABLE_PREFIX . 'threads t ON (t.tid = p.tid)
              INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (d.username = p.username)
              INNER JOIN ' . TABLE_PREFIX . 'postranking_chars c ON (c.pid = p.pid)
              WHERE ' . $where_deleted . '
-             GROUP BY d.id, d.username, d.main_uid'
+             GROUP BY d.id, d.username, d.main_uid, d.old_uid' . $player_column
         );
         while ($row = $db->fetch_array($deleted_query)) {
             $writers[] = [
                 'uid'          => 0,
                 'deleted_id'   => (int)$row['id'],
+                'old_uid'      => (int)$row['old_uid'],
+                'player_name'  => trim((string)($row['player_name'] ?? '')),
                 'username'     => (string)$row['username'],
                 'usergroup'    => 0,
                 'displaygroup' => 0,
@@ -429,15 +432,70 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
             $rows[] = postranking_writer_to_row($writer);
         }
     } else {
-        // Group the writing accounts by their main account (string keys: u<uid> / d<entry id>).
-        $groups = [];
-        foreach ($writers as $writer) {
+        // Account each writer belongs to: its main account, otherwise itself (deleted: its old uid).
+        $targets = [];
+        foreach ($writers as $index => $writer) {
             if ($writer['as_uid'] > 0) {
-                $key = 'u' . $writer['as_uid'];
+                $targets[$index] = $writer['as_uid'];
             } elseif ($writer['deleted']) {
-                $key = 'd' . $writer['deleted_id'];
+                $targets[$index] = (int)($writer['old_uid'] ?? 0);
             } else {
-                $key = 'u' . $writer['uid'];
+                $targets[$index] = $writer['uid'];
+            }
+        }
+
+        // Load the main account data.
+        $mains = [];
+        $target_uids = array_unique(array_filter(array_values($targets)));
+        if (!empty($target_uids)) {
+            $main_query = $db->simple_select(
+                'users',
+                'uid, username, usergroup, displaygroup',
+                'uid IN (' . implode(',', $target_uids) . ')'
+            );
+            while ($main = $db->fetch_array($main_query)) {
+                $mains[(int)$main['uid']] = $main;
+            }
+        }
+
+        // Player names of main accounts that no longer exist (stored when they were deleted).
+        $gone_players = [];
+        $gone_uids = array_diff($target_uids, array_keys($mains));
+        if (!empty($gone_uids) && postranking_has_player_name_column()) {
+            $gone_query = $db->simple_select(
+                'postranking_deleted',
+                'old_uid, player_name',
+                "player_name <> '' AND old_uid IN (" . implode(',', array_map('intval', $gone_uids)) . ')'
+            );
+            while ($gone = $db->fetch_array($gone_query)) {
+                $gone_players[(int)$gone['old_uid']] = trim((string)$gone['player_name']);
+            }
+        }
+
+        // Group the writing accounts (string keys: u<uid> existing or vanished main account,
+        // p<player name> person without account, d<entry id> deleted character on its own).
+        $groups = [];
+        $group_players = [];
+        foreach ($writers as $index => $writer) {
+            $target = $targets[$index];
+            $player = '';
+            if (!isset($mains[$target])) {
+                $player = (string)($writer['player_name'] ?? '');
+                if ($player === '' && isset($gone_players[$target])) {
+                    $player = $gone_players[$target];
+                }
+            }
+            if ($target > 0 && isset($mains[$target])) {
+                $key = 'u' . $target;
+            } elseif ($player !== '') {
+                $key = 'p' . my_strtolower($player);
+            } elseif ($target > 0) {
+                $key = 'u' . $target;
+            } else {
+                $key = 'd' . $writer['deleted_id'];
+            }
+            if ($player !== '' && !isset($group_players[$key])) {
+                $group_players[$key] = $player;
             }
             if (!isset($groups[$key])) {
                 $groups[$key] = ['chars' => 0, 'posts' => 0, 'words' => 0, 'words_missing' => 0, 'charas' => []];
@@ -447,25 +505,6 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
             $groups[$key]['words'] += $writer['words'];
             $groups[$key]['words_missing'] += $writer['words_missing'];
             $groups[$key]['charas'][] = postranking_writer_to_row($writer);
-        }
-
-        // Load the main account data.
-        $main_uids = [];
-        foreach (array_keys($groups) as $key) {
-            if ($key[0] === 'u') {
-                $main_uids[] = (int)substr($key, 1);
-            }
-        }
-        $mains = [];
-        if (!empty($main_uids)) {
-            $main_query = $db->simple_select(
-                'users',
-                'uid, username, usergroup, displaygroup',
-                'uid IN (' . implode(',', $main_uids) . ')'
-            );
-            while ($main = $db->fetch_array($main_query)) {
-                $mains[(int)$main['uid']] = $main;
-            }
         }
 
         foreach ($groups as $key => $group) {
@@ -479,6 +518,28 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
                     'usergroup'    => (int)$main['usergroup'],
                     'displaygroup' => (int)$main['displaygroup'],
                     'deleted'      => false,
+                ];
+            } elseif (isset($group_players[$key])) {
+                // Every account of the person is gone: show the stored player name.
+                $row = [
+                    'uid'          => 0,
+                    'username'     => $group_players[$key],
+                    'usergroup'    => 0,
+                    'displaygroup' => 0,
+                    'deleted'      => true,
+                ];
+            } elseif (empty(array_filter($group['charas'], function (array $chara): bool {
+                return empty($chara['deleted']);
+            }))) {
+                // Only deleted characters and nobody knows whose: the person stays visible as unknown,
+                // the characters are listed below the row.
+                $row = [
+                    'uid'          => 0,
+                    'username'     => postranking_unknown_user_label(),
+                    'usergroup'    => 0,
+                    'displaygroup' => 0,
+                    'deleted'      => true,
+                    'unknown'      => true,
                 ];
             } else {
                 // Main account is gone (or unknown): show the strongest writing account instead.
@@ -529,6 +590,22 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
     $rows = is_array($rows) ? array_values($rows) : [];
 
     return ['ranking' => $ranking, 'period' => $bounds, 'rows' => $rows];
+}
+
+/**
+ * Row label for a person nobody knows (deleted characters without main account and player name).
+ *
+ * @return string Plain text (not escaped).
+ */
+function postranking_unknown_user_label(): string
+{
+    global $lang;
+
+    if (!isset($lang->postranking_unknown_user) && is_object($lang) && !defined('IN_ADMINCP')) {
+        $lang->load('postranking');
+    }
+
+    return isset($lang->postranking_unknown_user) ? (string)$lang->postranking_unknown_user : 'Unknown user';
 }
 
 /**

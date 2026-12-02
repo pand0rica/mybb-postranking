@@ -21,6 +21,8 @@ $l['setting_postranking_stats_forums'] = "Foren der Gesamtstatistik";
 $l['setting_postranking_stats_forums_desc'] = "Foren, deren Beiträge in die Gesamtstatistik einfließen. Wählst du keins aus, zählen die Foren aller aktiven Ranglisten.";
 $l['setting_postranking_stats_since'] = "Fester Forenbeginn";
 $l['setting_postranking_stats_since_desc'] = "Datum, das in der Gesamtstatistik unter „Gemeinsam seit“ steht, als JJJJ-MM-TT oder JJJJ-MM (zeigt nur Monat und Jahr). Leer lassen, um das Datum des ersten Beitrags in den Statistik-Foren zu verwenden.";
+$l['setting_postranking_player_field'] = "Profilfeld für den Spielnamen";
+$l['setting_postranking_player_field_desc'] = "ID des Profilfelds, in dem der Name der Person hinter den Accounts steht (z. B. 5 für fid5). Beim Löschen eines Accounts wird der Spielname seines Hauptaccounts gespeichert, damit Ranglisten pro Person die Person auch dann noch nennen können, wenn alle ihre Accounts gelöscht sind. 0 schaltet das ab.";
 
 // Admin-Log
 $l['admin_log_tools_postranking_add'] = "Rangliste \"{1}\" (#{2}) angelegt";
@@ -152,6 +154,9 @@ $l['postranking_deleted_form_name'] = "Name";
 $l['postranking_deleted_form_name_desc'] = "Genau so, wie er bei den alten Beiträgen als Autor*in steht.";
 $l['postranking_deleted_form_owner'] = "Hauptaccount";
 $l['postranking_deleted_form_owner_desc'] = "Username des Hauptaccounts, zu dem der Chara gehörte. Leer lassen, dann steht der Chara in Ranglisten pro Person als eigene Zeile.";
+$l['postranking_deleted_form_player'] = "Spielname";
+$l['postranking_deleted_form_player_desc'] = "Name der Person, die den Chara gespielt hat. Ranglisten pro Person zeigen ihn, wenn der Hauptaccount nicht mehr existiert, und fassen gelöschte Charas mit gleichem Spielnamen zusammen.";
+$l['postranking_deleted_col_player'] = "Spielname";
 $l['postranking_deleted_form_info'] = "Eintrag";
 $l['postranking_deleted_added'] = "Der gelöschte Chara wurde eingetragen.";
 $l['postranking_deleted_updated'] = "Der gelöschte Chara wurde aktualisiert.";
