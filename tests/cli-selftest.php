@@ -454,8 +454,20 @@ if (!$db->table_exists('postranking_deleted')) {
     $uid_h = $make_user('SELFTEST_H', 2, '4', $uid_a);
     $uid_i = $make_user('SELFTEST_I', 2, '', 0);       // no posts: not captured
     $p_h1 = $make_named_post($uid_h, 'SELFTEST_H', 90);
+    // Only this plugin may react to the fixture deletion: other plugins (character archives, account
+    // switchers, alerts, ...) would otherwise archive the fixtures or notify their main account.
+    $saved_hooks = $plugins->hooks;
+    $own_hook = [];
+    foreach ((array)($saved_hooks['datahandler_user_delete_start'] ?? []) as $priority => $handlers) {
+        if (isset($handlers['postranking_handle_user_delete'])) {
+            $own_hook[$priority] = ['postranking_handle_user_delete' => $handlers['postranking_handle_user_delete']];
+        }
+    }
+    $plugins->hooks = ['datahandler_user_delete_start' => $own_hook];
     $userhandler = new UserDataHandler('delete');
     $userhandler->delete_user([$uid_h, $uid_i], 0);
+    $plugins->hooks = $saved_hooks;
+    check('capture: own hook was registered', true, !empty($own_hook));
     update_stats(['numusers' => '+2']); // the fixtures never counted as members
     $entry = postranking_db_get_deleted_by_name('SELFTEST_H');
     check('capture: entry created on deletion', 'auto', $entry['source'] ?? null);
