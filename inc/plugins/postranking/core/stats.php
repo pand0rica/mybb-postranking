@@ -185,14 +185,22 @@ function postranking_render_stats(): string
         return $html;
     };
 
-    $stats_sentence = $lang->sprintf(
-        $lang->postranking_stats_sentence,
-        $number(htmlspecialchars_uni(my_date((string)$mybb->settings['dateformat'], $stats['first']))),
-        $number(my_number_format($stats['writers'])),
-        $number(my_number_format($stats['posts'])),
-        $number(my_number_format($stats['chars'])),
-        $number(my_number_format($stats['words']))
-    );
+    // One tile per figure, shown side by side (big number, small label below).
+    $tiles = [
+        [htmlspecialchars_uni(my_date((string)$mybb->settings['dateformat'], $stats['first'])), $lang->postranking_stats_label_since],
+        [my_number_format($stats['writers']), $lang->postranking_stats_label_writers],
+        [my_number_format($stats['posts']), $lang->postranking_stats_label_posts],
+        [my_number_format($stats['chars']), $lang->postranking_stats_label_chars],
+        [my_number_format($stats['words']), $lang->postranking_stats_label_words],
+    ];
+    $stats_tiles = '';
+    foreach ($tiles as $tile) {
+        $stat_value = $tile[0];
+        $stat_label = $tile[1];
+        $tile_html = '';
+        eval('$tile_html = "' . $templates->get('postranking_stats_tile') . '";');
+        $stats_tiles .= $tile_html;
+    }
 
     // Novels of about 80,000 words: only worth mentioning from two on.
     $stats_compare = '';
