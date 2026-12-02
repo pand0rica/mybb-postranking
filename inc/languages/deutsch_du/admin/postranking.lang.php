@@ -15,6 +15,10 @@ $l['setting_postranking_perpage'] = "Einträge pro Seite";
 $l['setting_postranking_perpage_desc'] = "Anzahl der Einträge pro Seite auf der Ranglisten-Seite. 0 zeigt alle Einträge.";
 $l['setting_postranking_intro'] = "Text auf der Startseite";
 $l['setting_postranking_intro_desc'] = "Erklärung oben auf der Startseite (postranking.php). MyCode ist erlaubt, HTML nicht. Leer lassen, um die mitgelieferte Erklärung anzuzeigen.";
+$l['setting_postranking_stats'] = "Gesamtstatistik anzeigen";
+$l['setting_postranking_stats_desc'] = "Zeigt auf der Startseite, wie viele Beiträge, Zeichen und Wörter seit dem ersten Beitrag gemeinsam geschrieben wurden.";
+$l['setting_postranking_stats_forums'] = "Foren der Gesamtstatistik";
+$l['setting_postranking_stats_forums_desc'] = "Foren, deren Beiträge in die Gesamtstatistik einfließen. Wählst du keins aus, zählen die Foren aller aktiven Ranglisten.";
 
 // Admin-Log
 $l['admin_log_tools_postranking_add'] = "Rangliste \"{1}\" (#{2}) angelegt";

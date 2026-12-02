@@ -7,6 +7,7 @@
 {$header}
 <div class="postranking postranking_overview">
 {$postranking_nav}
+{$postranking_stats}
 <table border="0" cellspacing="{$theme['borderwidth']}" cellpadding="{$theme['tablespace']}" class="tborder postranking_intro">
 <tr>
 <td class="thead"><strong>{$lang->postranking_title}</strong></td>

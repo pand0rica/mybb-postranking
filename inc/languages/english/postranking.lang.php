@@ -32,6 +32,11 @@ $l['postranking_mode'] = "Scoring";
 $l['postranking_mode_chara'] = "Each character on its own";
 $l['postranking_mode_player'] = "All characters of a person together";
 $l['postranking_open_ranking'] = "View ranking";
+$l['postranking_stats_title'] = "What we have written together";
+$l['postranking_stats_sentence'] = "Since {1}, {2} characters have written {3} posts together: {4} characters in {5} words.";
+$l['postranking_stats_novels'] = "That is about {1} novels of 80,000 words each.";
+$l['postranking_stats_note'] = "Counts every visible post in the roleplay forums since the first post, including characters that have been deleted since. Characters without HTML and MyCode, with spaces.";
+$l['postranking_stats_pending'] = "Older posts are still being counted, so the numbers will grow a little.";
 $l['postranking_intro_default'] = "This page shows how much is being written. Each ranking counts the characters of all posts in the forums selected for it.
 
 Some rankings list every character on its own, others add up all characters of one person. In that case a bar below the name shows how the total splits between the characters; click it to open the list.

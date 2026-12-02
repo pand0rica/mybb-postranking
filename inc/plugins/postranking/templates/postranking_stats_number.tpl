@@ -1,0 +1,1 @@
+<strong class="postranking_stats_num">{$stat_value}</strong>

@@ -10,6 +10,7 @@
 	--postranking-track: #e3e7ea;
 	--postranking-badge-bg: #eceff1;
 	--postranking-badge-color: #555;
+	--postranking-stats-bg: #f3f6f8;
 	--postranking-gap: 6px;
 }
 
@@ -229,6 +230,50 @@
 	opacity: 0.24;
 }
 
+/* Start page: overall statistics as one sentence, the numbers carry the emphasis */
+.postranking_stats {
+	margin: 0 0 calc(var(--postranking-gap) * 3);
+	padding: 18px 22px;
+	border-left: 4px solid var(--postranking-accent);
+	background: var(--postranking-stats-bg);
+}
+
+.postranking_stats_title {
+	margin: 0 0 8px;
+	color: var(--postranking-muted);
+	font-size: 0.9em;
+	font-weight: normal;
+}
+
+.postranking_stats_sentence {
+	max-width: 38em;
+	margin: 0;
+	font-size: 1.45em;
+	line-height: 1.5;
+	text-wrap: balance;
+}
+
+.postranking_stats_num {
+	color: var(--postranking-accent);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.postranking_stats_compare {
+	margin: 6px 0 0;
+	font-size: 1.1em;
+}
+
+.postranking_stats_compare:empty {
+	display: none;
+}
+
+.postranking_stats_note {
+	max-width: 60em;
+	margin: 10px 0 0;
+	color: var(--postranking-muted);
+}
+
 /* Start page: explanation + one card per ranking */
 .postranking_intro .trow1 {
 	line-height: 1.55;
@@ -272,6 +317,10 @@
 }
 
 @media (max-width: 768px) {
+	.postranking_stats_sentence {
+		font-size: 1.25em;
+	}
+
 	.postranking_table td,
 	.postranking_index_box td {
 		padding: 4px 6px;
@@ -279,6 +328,14 @@
 }
 
 @media (max-width: 480px) {
+	.postranking_stats {
+		padding: 12px 14px;
+	}
+
+	.postranking_stats_sentence {
+		font-size: 1.1em;
+	}
+
 	.postranking_tab {
 		flex: 1 1 100%;
 	}

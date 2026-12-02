@@ -66,10 +66,10 @@ function postranking_remove_whitespace(string $text): string
 }
 
 /**
- * Counts the characters of a message in all four variants.
+ * Counts the characters of a message in all four variants plus the words of the plain text.
  *
  * @param string $message Raw message.
- * @return array chars_markup_ws, chars_markup_nows, chars_plain_ws, chars_plain_nows
+ * @return array chars_markup_ws, chars_markup_nows, chars_plain_ws, chars_plain_nows, words
  */
 function postranking_count_chars(string $message): array
 {
@@ -80,7 +80,26 @@ function postranking_count_chars(string $message): array
         'chars_markup_nows' => (int)my_strlen(postranking_remove_whitespace($message)),
         'chars_plain_ws'    => (int)my_strlen($plain),
         'chars_plain_nows'  => (int)my_strlen(postranking_remove_whitespace($plain)),
+        'words'             => postranking_count_words($plain),
     ];
+}
+
+/**
+ * Counts words of a plain text: runs of letters/digits, joined by apostrophes or hyphens
+ * ("geht's", "Jean-Luc" = one word). Punctuation and symbols alone are no words.
+ *
+ * @param string $plain Text without markup.
+ * @return int
+ */
+function postranking_count_words(string $plain): int
+{
+    $count = preg_match_all("/[\\p{L}\\p{N}]+(?:['\u{2019}-][\\p{L}\\p{N}]+)*/u", $plain);
+    if ($count === false) {
+        // Invalid UTF-8: byte-wise fallback.
+        $count = preg_match_all("/[A-Za-z0-9]+(?:['-][A-Za-z0-9]+)*/", $plain);
+    }
+
+    return (int)$count;
 }
 
 /**
@@ -114,14 +133,14 @@ function postranking_cache_posts(array $pids): void
             $counts = postranking_count_chars((string)($post['message'] ?? ''));
             $values[] = '(' . (int)$post['pid'] . ',' . (int)$post['msg_len'] . ','
                 . $counts['chars_markup_ws'] . ',' . $counts['chars_markup_nows'] . ','
-                . $counts['chars_plain_ws'] . ',' . $counts['chars_plain_nows'] . ')';
+                . $counts['chars_plain_ws'] . ',' . $counts['chars_plain_nows'] . ',' . $counts['words'] . ')';
         }
 
         if (!empty($values)) {
             // One bulk REPLACE per chunk instead of one replace_query() per post (all values are integers).
             $db->write_query(
                 'REPLACE INTO ' . TABLE_PREFIX . 'postranking_chars
-                 (pid, msg_len, chars_markup_ws, chars_markup_nows, chars_plain_ws, chars_plain_nows)
+                 (pid, msg_len, chars_markup_ws, chars_markup_nows, chars_plain_ws, chars_plain_nows, words)
                  VALUES ' . implode(',', $values)
             );
         }

@@ -15,6 +15,10 @@ $l['setting_postranking_perpage'] = "Entries per page";
 $l['setting_postranking_perpage_desc'] = "Number of entries per page on the ranking page. 0 shows all entries.";
 $l['setting_postranking_intro'] = "Text on the start page";
 $l['setting_postranking_intro_desc'] = "Explanation shown on the start page (postranking.php). MyCode is allowed, HTML is not. Leave empty to show the built-in explanation.";
+$l['setting_postranking_stats'] = "Show overall statistics";
+$l['setting_postranking_stats_desc'] = "Shows posts, characters and words written together since the first post on the start page.";
+$l['setting_postranking_stats_forums'] = "Forums of the overall statistics";
+$l['setting_postranking_stats_forums_desc'] = "Forums whose posts count for the overall statistics. Select none to use the forums of all active rankings.";
 
 // Admin log
 $l['admin_log_tools_postranking_add'] = "Created ranking \"{1}\" (#{2})";

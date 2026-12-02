@@ -32,6 +32,11 @@ $l['postranking_mode'] = "Wertung";
 $l['postranking_mode_chara'] = "Jeder Chara zählt für sich";
 $l['postranking_mode_player'] = "Alle Charas einer Person zusammen";
 $l['postranking_open_ranking'] = "Rangliste ansehen";
+$l['postranking_stats_title'] = "Was wir gemeinsam geschrieben haben";
+$l['postranking_stats_sentence'] = "Seit dem {1} haben {2} Charas zusammen {3} Beiträge geschrieben: {4} Zeichen in {5} Wörtern.";
+$l['postranking_stats_novels'] = "Das sind ungefähr {1} Romane mit je 80.000 Wörtern.";
+$l['postranking_stats_note'] = "Gezählt werden alle sichtbaren Beiträge in den Spielforen seit dem ersten Beitrag, auch die von inzwischen gelöschten Charas. Zeichen ohne HTML und MyCode, mit Leerzeichen.";
+$l['postranking_stats_pending'] = "Ältere Beiträge werden gerade noch ausgezählt, die Zahlen wachsen also noch.";
 $l['postranking_intro_default'] = "Hier siehst du, wie viel geschrieben wird. Gezählt werden die Zeichen aller Beiträge in den Foren, die für die jeweilige Rangliste ausgewählt sind.
 
 Manche Ranglisten werten jeden Chara für sich, andere fassen alle Charas einer Person zusammen. Dann zeigt ein Balken unter dem Namen, wie viel auf welchen Chara entfällt; ein Klick darauf öffnet die Liste der Charas.
