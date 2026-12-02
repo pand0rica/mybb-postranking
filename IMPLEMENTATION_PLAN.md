@@ -191,6 +191,15 @@ Alle Kit-Pfade relativ zu `<Dev-Kit>`.
   (chara/player, `include_deleted = 0`, Gruppen, Ausschluss, echte Löschung per `UserDataHandler`) 0 failed;
   **manueller Klicktest** des ACP-Tabs an Nutzer\*in übergeben.
 
+## Schritt 15 – Startseite `postranking.php`
+- [x] **Ziel:** Ohne `id` eine Übersicht statt der ersten Rangliste: Erklärtext (Setting `postranking_intro`, Textarea,
+      MyCode; leer = Standardtext aus der Sprachdatei) und je sichtbarer Rangliste eine Karte mit Titel, Beschreibung,
+      Zeitraum, Wertung, Zählweise und Link – ohne Berechnung. Tab „Übersicht“ als erster Tab, Tab-Leiste immer sichtbar.
+- **Dateien:** `postranking.php`, `core/hooks.php` (`postranking_format_text()`, `postranking_render_nav()`,
+  `postranking_count_note()`, `postranking_render_cards()`), Templates `postranking_overview`, `postranking_overview_card`,
+  `assets/postranking.css`, Sprachdateien, Setting in `postranking_install_settings()` (läuft auch in `activate()`)
+- **Abnahme:** Selbsttest „start page“; Sichtprüfung Desktop + 375 px; Setting erscheint nach Deaktivieren/Aktivieren.
+
 ---
 
 Begleitdateien (README, PLUGIN_POST.html, CHANGELOG, LICENSE, FUNDING) macht Phase 3 (Review).

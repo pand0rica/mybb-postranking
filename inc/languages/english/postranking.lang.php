@@ -27,3 +27,13 @@ $l['postranking_count_markup_yes'] = "including HTML and MyCode";
 $l['postranking_count_markup_no'] = "without HTML and MyCode";
 $l['postranking_count_ws_yes'] = "including spaces";
 $l['postranking_count_ws_no'] = "without spaces";
+$l['postranking_overview'] = "Overview";
+$l['postranking_mode'] = "Scoring";
+$l['postranking_mode_chara'] = "Each character on its own";
+$l['postranking_mode_player'] = "All characters of a person together";
+$l['postranking_open_ranking'] = "View ranking";
+$l['postranking_intro_default'] = "This page shows how much is being written. Each ranking counts the characters of all posts in the forums selected for it.
+
+Some rankings list every character on its own, others add up all characters of one person. In that case a bar below the name shows how the total splits between the characters; click it to open the list.
+
+Every ranking has its own period, for example a calendar year or a month. Pick earlier years or months in the ranking under [i]Select period[/i]. The ranking also says whether HTML, MyCode and spaces are counted. Posts of characters that have been deleted since still count if they are assigned to an account.";

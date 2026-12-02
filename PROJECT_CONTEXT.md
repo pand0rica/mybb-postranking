@@ -102,6 +102,7 @@ Angelegt in `install()`, entfernt in `uninstall()` (nicht in activate/deactivate
 |---|---|---|
 | `postranking_enabled` | yesno | Frontend-Seite, Header-Link und Index-Widget an/aus (Default Ja) |
 | `postranking_perpage` | numeric | Einträge pro Seite auf `postranking.php`, `0` = alle (Default 50); Pagination per `multipage()` |
+| `postranking_intro` | textarea | Erklärtext der Startseite (MyCode, kein HTML); leer = mitgelieferter Text `postranking_intro_default` aus der Sprachdatei |
 
 Alle übrigen Optionen sind **pro Rangliste** in `postranking_rankings` gespeichert.
 
@@ -129,14 +130,14 @@ Template-Injection: `{$postranking_index}` wird in `activate()` per `find_replac
 - `define('IN_MYBB', 1); define('THIS_SCRIPT', 'postranking.php');` + `templatelist`, `global.php`; Breadcrumb über `add_breadcrumb()`.
 - Plugin deaktiviert (`postranking_enabled` = 0) → `error_no_permission()`.
 - Parameter: `id` (INT, Rangliste), `period` (STRING, validiert), `page` (INT).
-- Ohne `id`: erste sichtbare aktive Rangliste nach `disporder`. Keine sichtbar → `error_no_permission()`. `id` nicht sichtbar/inaktiv → `error_no_permission()`.
-- Oben: Auswahl der Rangliste (Tabs-Leiste mit Links – Navigation, kein Aktions-Button, `conventions.md` §9) und bei `year`/`month` ein GET-Formular mit Zeitraum-Select + `<input type="submit" class="button">`.
+- **Ohne `id`: Startseite** (`postranking_overview`): Erklärtext (Setting `postranking_intro` bzw. Standardtext) und je sichtbarer Rangliste eine Karte (`postranking_overview_card`: Titel, Beschreibung, aktueller Zeitraum, Wertung pro Chara/pro Person, Zählweise, Link). Die Startseite berechnet **keine** Rangliste. Keine sichtbar → `error_no_permission()`. `id` nicht sichtbar/inaktiv → `error_no_permission()`.
+- Oben: Tab-Leiste (`postranking_render_nav()`, immer sichtbar) mit „Übersicht“ als erstem Tab und allen sichtbaren Ranglisten (Links – Navigation, kein Aktions-Button, `conventions.md` §9) und bei `year`/`month` ein GET-Formular mit Zeitraum-Select + `<input type="submit" class="button">`.
 - Beschreibung der Rangliste (Ausgabe über `postParser` mit `allow_mycode`, HTML aus), Zeitraum-Angabe in Klartext (`my_date()`), Hinweis auf Zählweise (mit/ohne Markup, mit/ohne Leerzeichen).
 - Tabelle (`tborder`, `thead`, `tcat`, `trow1/2`), Leerzustand-Template.
 - Nur lesend – kein POST, kein Schreibzugriff (außer Selbstheilung des Caches).
 
 ## Templates (`inc/plugins/postranking/templates/`)
-`postranking_page`, `postranking_nav`, `postranking_nav_item`, `postranking_period_select`, `postranking_table`, `postranking_row`, `postranking_row_charas`, `postranking_row_alias`, `postranking_bar_segment`, `postranking_chara_item`, `postranking_deleted_badge`, `postranking_empty`, `postranking_header_link`, `postranking_index`, `postranking_index_box`, `postranking_index_row`.
+`postranking_page`, `postranking_overview`, `postranking_overview_card`, `postranking_nav`, `postranking_nav_item`, `postranking_period_select`, `postranking_table`, `postranking_row`, `postranking_row_charas`, `postranking_row_alias`, `postranking_bar_segment`, `postranking_chara_item`, `postranking_deleted_badge`, `postranking_empty`, `postranking_header_link`, `postranking_index`, `postranking_index_box`, `postranking_index_row`.
 
 ## ACP-Modul (Tools & Wartung → Posting Ranking)
 Tabs über `postranking_acp_nav_tabs(string $active): void` mit `$page->output_nav_tabs()`, jede `description` nicht leer:

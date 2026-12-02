@@ -192,6 +192,14 @@ function postranking_install_settings(): void
             'value'       => '50',
             'disporder'   => 2,
         ],
+        [
+            'name'        => 'postranking_intro',
+            'title'       => 'Text on the start page',
+            'description' => 'Explanation shown on the start page (postranking.php). MyCode is allowed, HTML is not. Leave empty to show the built-in explanation.',
+            'optionscode' => 'textarea',
+            'value'       => '',
+            'disporder'   => 3,
+        ],
     ];
 
     foreach ($settings as $setting) {
@@ -229,6 +237,7 @@ function postranking_activate(): void
     // Schema migration and settings of later versions; existing values stay untouched.
     postranking_migrate();
     postranking_install_settings();
+    rebuild_settings();
 
     // Templates (.tpl file name without extension = template title).
     $db->delete_query('templates', "title LIKE 'postranking%'");

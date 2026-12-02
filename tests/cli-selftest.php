@@ -493,6 +493,27 @@ $api = postranking_get_ranking($id, '');
 check('postranking_rows hook changes rows by reference', 'hooked', $api['rows'][0]['marker'] ?? null);
 postranking_db_delete_ranking($id);
 
+echo "\n[start page]\n";
+$lang->load('postranking');
+$card_ranking = postranking_normalize_ranking(array_merge($base, [
+    'id' => 4242, 'title' => 'SELFTEST <b>Card</b>', 'description' => '[b]bold[/b] <i>html</i>', 'mode' => 'player',
+]));
+$html = postranking_render_cards([$card_ranking]);
+check('card links to its ranking', true, strpos($html, 'postranking.php?id=4242') !== false);
+check('card title escaped', true, strpos($html, 'SELFTEST &lt;b&gt;Card&lt;/b&gt;') !== false);
+check('card description: MyCode parsed', true, strpos($html, 'mycode_b') !== false);
+check('card description: HTML not rendered', false, strpos($html, '<i>html</i>') !== false);
+check('card shows the scoring mode', true, strpos($html, htmlspecialchars_uni(
+    postranking_has_as_uid() ? $lang->postranking_mode_player : $lang->postranking_mode_chara
+)) !== false);
+check('card shows the period', true, strpos($html, '2026') !== false);
+$nav = postranking_render_nav([$card_ranking], 0);
+check('nav: overview tab first and active', 1, preg_match('#^\s*<div[^>]*>\s*<ul[^>]*>\s*<li class="postranking_tab postranking_tab_active"><a href="postranking.php">#', $nav));
+check('nav: ranking tab present, not active', 1, preg_match('#<li class="postranking_tab"><a href="postranking.php\?id=4242">#', $nav));
+check('nav: ranking tab active on ranking page', 1, preg_match('#postranking_tab_active"><a href="postranking.php\?id=4242">#', postranking_render_nav([$card_ranking], 4242)));
+check('format_text: empty stays empty', '', postranking_format_text("  \n"));
+check('default intro renders its MyCode', true, strpos(postranking_format_text($lang->postranking_intro_default), 'mycode_i') !== false);
+
 echo "\n[self-healing on edit]\n";
 $db->update_query('posts', ['message' => $db->escape_string(str_repeat('x', 260))], 'pid = ' . $p_b1);
 $result = postranking_aggregate_ranking($ranking, '');

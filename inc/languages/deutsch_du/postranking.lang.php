@@ -27,3 +27,13 @@ $l['postranking_count_markup_yes'] = "inklusive HTML und MyCode";
 $l['postranking_count_markup_no'] = "ohne HTML und MyCode";
 $l['postranking_count_ws_yes'] = "inklusive Leerzeichen";
 $l['postranking_count_ws_no'] = "ohne Leerzeichen";
+$l['postranking_overview'] = "Übersicht";
+$l['postranking_mode'] = "Wertung";
+$l['postranking_mode_chara'] = "Jeder Chara zählt für sich";
+$l['postranking_mode_player'] = "Alle Charas einer Person zusammen";
+$l['postranking_open_ranking'] = "Rangliste ansehen";
+$l['postranking_intro_default'] = "Hier siehst du, wie viel geschrieben wird. Gezählt werden die Zeichen aller Beiträge in den Foren, die für die jeweilige Rangliste ausgewählt sind.
+
+Manche Ranglisten werten jeden Chara für sich, andere fassen alle Charas einer Person zusammen. Dann zeigt ein Balken unter dem Namen, wie viel auf welchen Chara entfällt; ein Klick darauf öffnet die Liste der Charas.
+
+Jede Rangliste hat ihren eigenen Zeitraum, zum Beispiel ein Kalenderjahr oder einen Monat. Frühere Jahre oder Monate wählst du in der Rangliste über [i]Zeitraum wählen[/i]. Dort steht auch, ob HTML, MyCode und Leerzeichen mitgezählt werden. Beiträge von Charas, die inzwischen gelöscht wurden, zählen weiter, wenn sie einem Account zugeordnet sind.";

@@ -13,6 +13,8 @@ $l['setting_postranking_enabled'] = "Enable Posting Ranking";
 $l['setting_postranking_enabled_desc'] = "Enables the ranking page, the header link and the index widgets.";
 $l['setting_postranking_perpage'] = "Entries per page";
 $l['setting_postranking_perpage_desc'] = "Number of entries per page on the ranking page. 0 shows all entries.";
+$l['setting_postranking_intro'] = "Text on the start page";
+$l['setting_postranking_intro_desc'] = "Explanation shown on the start page (postranking.php). MyCode is allowed, HTML is not. Leave empty to show the built-in explanation.";
 
 // Admin log
 $l['admin_log_tools_postranking_add'] = "Created ranking \"{1}\" (#{2})";

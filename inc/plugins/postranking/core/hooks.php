@@ -189,6 +189,109 @@ function postranking_get_user_link(array $user): string
 }
 
 /**
+ * Parses a user-written text (ranking description, start page text): MyCode on, HTML off.
+ *
+ * @param string $text Raw text.
+ * @return string HTML ('' for empty input)
+ */
+function postranking_format_text(string $text): string
+{
+    global $parser;
+
+    if (trim($text) === '') {
+        return '';
+    }
+    if (!is_object($parser) || !($parser instanceof postParser)) {
+        require_once MYBB_ROOT . 'inc/class_parser.php';
+        $parser = new postParser();
+    }
+
+    return $parser->parse_message($text, [
+        'allow_html'      => 0,
+        'allow_mycode'    => 1,
+        'allow_smilies'   => 0,
+        'allow_imgcode'   => 0,
+        'allow_videocode' => 0,
+        'filter_badwords' => 1,
+        'nl2br'           => 1,
+    ]);
+}
+
+/**
+ * Tab bar of the frontend page: overview first, then every visible ranking.
+ *
+ * @param array $visible   Visible rankings.
+ * @param int   $active_id Active ranking ID, 0 = overview.
+ * @return string HTML
+ */
+function postranking_render_nav(array $visible, int $active_id): string
+{
+    global $templates, $lang;
+
+    $nav_items = '';
+
+    $nav_url = 'postranking.php';
+    $nav_title = htmlspecialchars_uni($lang->postranking_overview);
+    $nav_active = $active_id === 0 ? ' postranking_tab_active' : '';
+    eval('$nav_items .= "' . $templates->get('postranking_nav_item') . '";');
+
+    foreach ($visible as $item) {
+        $nav_url = 'postranking.php?id=' . (int)$item['id'];
+        $nav_title = htmlspecialchars_uni($item['title']);
+        $nav_active = ((int)$item['id'] === $active_id) ? ' postranking_tab_active' : '';
+        eval('$nav_items .= "' . $templates->get('postranking_nav_item') . '";');
+    }
+
+    $postranking_nav = '';
+    eval('$postranking_nav = "' . $templates->get('postranking_nav') . '";');
+
+    return $postranking_nav;
+}
+
+/**
+ * Counting note of a ranking ("Counting: without HTML and MyCode, including spaces.").
+ *
+ * @param array $ranking Normalized ranking.
+ * @return string Escaped text
+ */
+function postranking_count_note(array $ranking): string
+{
+    global $lang;
+
+    return htmlspecialchars_uni($lang->sprintf(
+        $lang->postranking_count_note,
+        $ranking['count_markup'] ? $lang->postranking_count_markup_yes : $lang->postranking_count_markup_no,
+        $ranking['count_whitespace'] ? $lang->postranking_count_ws_yes : $lang->postranking_count_ws_no
+    ));
+}
+
+/**
+ * Renders the ranking cards of the start page (information and link only, no computation).
+ *
+ * @param array $visible Visible rankings.
+ * @return string HTML
+ */
+function postranking_render_cards(array $visible): string
+{
+    global $templates, $lang, $theme;
+
+    $cards = '';
+    foreach ($visible as $ranking) {
+        $card_url = 'postranking.php?id=' . (int)$ranking['id'];
+        $card_title = htmlspecialchars_uni($ranking['title']);
+        $card_description = postranking_format_text((string)$ranking['description']);
+        $bounds = postranking_period_bounds($ranking, '');
+        $card_period = htmlspecialchars_uni((string)($bounds['label'] ?? ''));
+        $player_mode = ($ranking['mode'] === 'player' && postranking_has_as_uid());
+        $card_mode = htmlspecialchars_uni($player_mode ? $lang->postranking_mode_player : $lang->postranking_mode_chara);
+        $card_count_note = postranking_count_note($ranking);
+        eval('$cards .= "' . $templates->get('postranking_overview_card') . '";');
+    }
+
+    return $cards;
+}
+
+/**
  * Renders the table rows of the ranking page.
  *
  * @param array $rows Rows of postranking_aggregate_ranking() (already sliced for the page).

@@ -229,6 +229,42 @@
 	opacity: 0.24;
 }
 
+/* Start page: explanation + one card per ranking */
+.postranking_intro .trow1 {
+	line-height: 1.55;
+}
+
+.postranking_cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+	gap: var(--postranking-gap) calc(var(--postranking-gap) * 2);
+	align-items: start;
+}
+
+.postranking_card {
+	width: 100%;
+	margin: 0;
+}
+
+.postranking_card_facts {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 2px 10px;
+	margin: var(--postranking-gap) 0;
+}
+
+.postranking_card_facts dt {
+	font-weight: bold;
+}
+
+.postranking_card_facts dd {
+	margin: 0;
+}
+
+.postranking_card_link {
+	margin-top: var(--postranking-gap);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.postranking_charas_toggle::before {
 		transition: none;

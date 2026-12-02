@@ -13,6 +13,8 @@ $l['setting_postranking_enabled'] = "Posting-Rangliste aktivieren";
 $l['setting_postranking_enabled_desc'] = "Schaltet die Ranglisten-Seite, den Header-Link und die Index-Widgets ein oder aus.";
 $l['setting_postranking_perpage'] = "Einträge pro Seite";
 $l['setting_postranking_perpage_desc'] = "Anzahl der Einträge pro Seite auf der Ranglisten-Seite. 0 zeigt alle Einträge.";
+$l['setting_postranking_intro'] = "Text auf der Startseite";
+$l['setting_postranking_intro_desc'] = "Erklärung oben auf der Startseite (postranking.php). MyCode ist erlaubt, HTML nicht. Leer lassen, um die mitgelieferte Erklärung anzuzeigen.";
 
 // Admin-Log
 $l['admin_log_tools_postranking_add'] = "Rangliste \"{1}\" (#{2}) angelegt";
