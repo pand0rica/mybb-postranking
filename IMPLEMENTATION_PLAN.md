@@ -107,7 +107,7 @@ Alle Kit-Pfade relativ zu `<Dev-Kit>`.
   ein soft-gelöschter Beitrag, ein ausgeschlossener Account → Erwartungswerte für `chara` und `player`, Gleichstand → gleicher Rang. Fixtures danach vollständig entfernen.
 
 ## Schritt 7 – Post-Hooks (`core/hooks.php`)
-- [ ] **Ziel:** Handler laut `PROJECT_CONTEXT.md` „Hooks“: `postranking_handle_post_insert` (insert_post_end,
+- [x] **Ziel:** Handler laut `PROJECT_CONTEXT.md` „Hooks“: `postranking_handle_post_insert` (insert_post_end,
       insert_thread_end, insert_merge → `return_values['pid']`), `postranking_handle_post_update`
       (`data['pid']`), `postranking_handle_merge_posts` (`$arguments['pids']`),
       `postranking_handle_delete_post`. Defensiv: fehlende/0-pids → nichts tun.
@@ -117,7 +117,7 @@ Alle Kit-Pfade relativ zu `<Dev-Kit>`.
   aktualisiert / verschwindet (per SQL prüfen, `standards/testing.md` §1, §2).
 
 ## Schritt 8 – Frontend: Seite, Header-Link, Index-Widget
-- [ ] **Ziel:**
+- [x] **Ziel:**
   - `postranking.php` laut `PROJECT_CONTEXT.md` „Frontend-Seite“ (Ranglisten-Navigation, Zeitraum-GET-Formular,
     Beschreibung, Zählweise-Hinweis, Tabelle mit `multipage()` bei `postranking_perpage > 0`, Leerzustand).
   - `postranking_handle_header` → `$postranking_link` (Template `postranking_header_link`).

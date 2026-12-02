@@ -98,7 +98,7 @@ function postranking_handle_header(): void
  */
 function postranking_handle_index(): void
 {
-    global $mybb, $lang, $templates, $postranking_index;
+    global $mybb, $lang, $templates, $theme, $postranking_index;
 
     $postranking_index = '';
 
