@@ -1,0 +1,172 @@
+# Posting Ranking – Project Context
+
+## Identität
+- **Name:** Posting Ranking (Posting-Rangliste)
+- **Codename / Dateiname:** `postranking` (Präfix: `postranking_`)
+- **Version:** 1.0.0
+- **Entwickelt von:** pand0rica
+- **Kurzbeschreibung:** Ranglisten, die zeigen, wie viele Zeichen Accounts in ausgewählten Foren (z. B. Inplay) geschrieben haben – pro Chara oder pro Person zusammengefasst, mit frei wählbarem Zeitraum, Foren, Accounts und Zählweise.
+- **MyBB:** 1.8.x (Core-Fakten geprüft gegen 1.8.41) · **PHP:** 7.4 + 8.x
+
+## Zweck & Zielgruppe
+RPG-Foren wollen sichtbar machen, wer wie viel im Inplay schreibt. Die Forenleitung legt im ACP beliebig viele Ranglisten an. Jede Rangliste zählt die **Zeichen** der sichtbaren Beiträge in den gewählten Foren im gewählten Zeitraum und zeigt die Accounts absteigend sortiert. Eine Rangliste zählt entweder **pro Chara** (jeder Account einzeln) oder **pro Person** (alle Charas einer Person über den EnhancedAccountSwitcher zusammengefasst). Zeiträume wie „Kalenderjahr“ setzen sich automatisch zurück, vergangene Jahre/Monate bleiben im Frontend abrufbar.
+
+## Architektur
+- **Variante:** prozedural-modular (mehrere Fachbereiche: Zählung/Cache, Zeitraum, Aggregation, Hooks, ACP – eine Datei wäre zu groß, Klassen sind nicht nötig).
+- **Dateilayout:**
+  ```
+  postranking.php                                   # Frontend-Seite (MyBB-Root)
+  inc/plugins/postranking.php                       # info, Lifecycle, Hook-Registrierung, require der core-Dateien
+  inc/plugins/postranking/core/counter.php          # Markup entfernen, Zeichen zählen, Cache-Pflege, Selbstheilung
+  inc/plugins/postranking/core/period.php           # Zeitraum-Grenzen (Board-Zeitzone), Archiv-Optionen
+  inc/plugins/postranking/core/ranking.php          # Ranglisten-CRUD, Sichtbarkeit, Aggregation, Platzierung
+  inc/plugins/postranking/core/hooks.php            # Hook-Handler (Post-Hooks, Header-Link, Index-Widget, ACP-Menü)
+  inc/plugins/postranking/templates/*.tpl           # Frontend-Templates
+  inc/plugins/postranking/assets/postranking.css    # Stylesheet
+  admin/modules/tools/postranking.php               # ACP-Modul
+  inc/languages/english/postranking.lang.php
+  inc/languages/english/admin/postranking.lang.php
+  inc/languages/deutsch_du/postranking.lang.php
+  inc/languages/deutsch_du/admin/postranking.lang.php
+  tests/cli-plugin.php, tests/cli-selftest.php
+  ```
+  Kanonisches Layout: Dev-Kit `standards/conventions.md` §1.
+
+## Datenbank-Tabellen
+| Tabelle (`TABLE_PREFIX .`) | Zweck | Wichtige Spalten |
+|---|---|---|
+| `postranking_rankings` | Eine Zeile je Rangliste (Konfiguration) | `id` INT AI PK · `title` VARCHAR(255) · `description` TEXT · `mode` VARCHAR(10) `chara`/`player` · `period_type` VARCHAR(10) `year`/`month`/`custom`/`all` · `period_start` INT, `period_end` INT (Unix-Time, nur `custom`; `period_end` = Ende des Tages inkl.) · `forums` TEXT (CSV fids) · `groups` TEXT (CSV gids, `-1` = alle) · `exclude_uids` TEXT (CSV uids) · `count_markup` TINYINT(1) DEFAULT 0 · `count_whitespace` TINYINT(1) DEFAULT 1 · `view_groups` TEXT (CSV gids, `-1` = alle inkl. Gäste) · `index_limit` INT DEFAULT 0 (0 = kein Index-Widget) · `active` TINYINT(1) DEFAULT 1 · `disporder` INT DEFAULT 0 |
+| `postranking_chars` | Zeichen-Cache **je Beitrag** | `pid` INT PK (kein AI) · `msg_len` INT (`CHAR_LENGTH(p.message)` laut MySQL zum Berechnungszeitpunkt) · `chars_markup_ws` · `chars_markup_nows` · `chars_plain_ws` · `chars_plain_nows` (alle INT UNSIGNED DEFAULT 0) |
+
+Schema-Konventionen: `conventions.md` §4 (InnoDB, utf8, `TABLE_PREFIX`).
+
+### Cache-Konzept (Kern der Architektur)
+- Der Cache speichert **nur** die vier Zeichenzahlen pro `pid`. Forum, Autor\*in, Datum und Sichtbarkeit werden bei jeder Aggregation **live** per JOIN aus `posts`/`threads`/`users` gelesen. Dadurch brauchen Verschieben (z. B. Thread ins Inplay-Archiv), Löschen, Soft-Delete, (Un-)Approve und Thread-Merge **keine** eigenen Hooks.
+- **Selbstheilung:** Vor jeder Aggregation werden alle Kandidaten-Posts (gleiche WHERE-Bedingungen wie die Rangliste) gesucht, die keine Cache-Zeile haben **oder** bei denen `c.msg_len <> CHAR_LENGTH(p.message)` ist. Diese werden in PHP chunkweise (z. B. 200 Posts) neu berechnet und per `REPLACE INTO` geschrieben. So werden auch Edits durch fremde Plugins, Merges oder direkte DB-Änderungen erkannt.
+- **Eager-Füllung** über Post-Hooks (siehe unten), damit die Seite im Normalfall nichts nachrechnen muss.
+- **ACP „Neu aufbauen“:** leert den Cache, berechnet alle Posts batchweise neu (Auto-Weiter-Formular) und löscht dabei verwaiste Cache-Zeilen (`pid` existiert nicht mehr). Verwaiste Zeilen sind harmlos (INNER JOIN), werden aber hier aufgeräumt.
+
+### Zählregeln
+Ein Beitrag zählt für eine Rangliste, wenn **alle** Bedingungen gelten:
+- `p.visible = 1` **und** `t.visible = 1` (keine unbestätigten/soft-gelöschten Beiträge/Themen),
+- `p.uid > 0` (keine Gäste/gelöschten Accounts),
+- `p.fid IN (forums)` – **nur exakt die gewählten Foren, keine automatische Unterforen-Vererbung**,
+- `p.dateline` im aktiven Zeitraum (siehe unten),
+- schreibender Account hat Haupt- **oder** Zusatzgruppe in `groups` (oder `groups` = `-1`) – maßgeblich ist der **aktuelle** Gruppenstand, nicht der zum Postzeitpunkt,
+- schreibender Account steht nicht in `exclude_uids`.
+
+Zeichenvarianten (`postranking_count_chars(string $message): array`):
+| Spalte | Markup | Leerzeichen |
+|---|---|---|
+| `chars_markup_ws` | Rohtext (HTML + MyCode zählen mit) | inkl. Whitespace |
+| `chars_markup_nows` | Rohtext | ohne Whitespace |
+| `chars_plain_ws` | ohne Markup | inkl. Whitespace |
+| `chars_plain_nows` | ohne Markup | ohne Whitespace |
+
+- **Markup entfernen** (`postranking_strip_markup()`, eigener Helper, weil `postParser::text_parse_message()` nur Standard-MyCode kennt und RPG-Foren eigene MyCodes + HTML nutzen): (1) `<style>…</style>` und `<script>…</script>` samt Inhalt entfernen, (2) `[img…]…[/img]` samt URL entfernen, (3) generisch alle MyCode-Tags `\[/?[a-z][a-z0-9_*-]*(=[^\]\r\n]*)?\]` (case-insensitive) entfernen – der Text zwischen den Tags bleibt, (4) `strip_tags()`, (5) `html_entity_decode(…, ENT_QUOTES | ENT_HTML5, 'UTF-8')`.
+- **Whitespace entfernen:** `preg_replace('/\s+/u', '', …)` (inkl. Zeilenumbrüche, geschützte Leerzeichen nach Entity-Decode).
+- **Zählen** mit `my_strlen()` (MyBB, multibyte-sicher; Umlaute/Emoji = 1 Zeichen).
+- Die Spalte, die eine Rangliste summiert, ergibt sich aus `count_markup` × `count_whitespace`.
+
+### Modus `chara` / `player`
+- `chara`: Gruppierung nach `p.uid`.
+- `player`: Gruppierung nach Hauptaccount = `u.as_uid > 0 ? u.as_uid : u.uid` (EnhancedAccountSwitcher). Angezeigt werden Name/Link des Hauptaccounts (`build_profile_link(format_name(…))`), darunter die beitragenden Charas (nach Zeichen absteigend, mit Zeichenzahl). Gruppen-/Ausschlussfilter gelten für die **schreibenden** Accounts, nicht für den Hauptaccount.
+- Fehlt die Spalte `users.as_uid` (`$db->field_exists('as_uid', 'users')`), verhält sich `player` wie `chara`; das ACP-Formular zeigt dazu einen Hinweis.
+
+### Platzierung & Spalten
+- Spalten: Platz · Name · Zeichen · Beiträge · Ø Zeichen/Beitrag (gerundet, `my_number_format()`); im Modus `player` zusätzlich die Chara-Liste unter dem Namen.
+- Sortierung Zeichen DESC, bei Gleichstand Name ASC. **Wettkampf-Rang** (1, 2, 2, 4).
+- Accounts mit 0 Zeichen im Zeitraum erscheinen nicht.
+
+### Zeitraum
+- `year`: 1. Jan 00:00 bis 31. Dez 23:59:59 des gewählten Jahres; Standard = aktuelles Jahr.
+- `month`: Monatserster 00:00 bis Monatsletzter 23:59:59; Standard = aktueller Monat.
+- `custom`: fester Zeitraum `period_start`–`period_end` (ACP-Eingabe per Datumsauswahl), keine Archivauswahl.
+- `all`: keine Zeitgrenze, keine Archivauswahl.
+- Grenzen werden in **Board-Zeit** berechnet (`$mybb->settings['timezoneoffset']`, Stunden als float) und als Unix-Zeit verglichen (`gmmktime(...) - offset * 3600`). DST wird nicht gesondert berücksichtigt (wie MyBB-Board-Offset).
+- **Archiv:** GET-Parameter `period` (`2026` bzw. `2026-03`, streng per Regex validiert, sonst Standard). Auswahlliste vom frühesten zählbaren Beitrag der Rangliste (MIN(dateline) mit denselben Forenbedingungen) bis heute, neueste zuerst.
+
+## Settings (settinggroup `postranking`)
+Angelegt in `install()`, entfernt in `uninstall()` (nicht in activate/deactivate – Kit `AGENTS.md` Regel 1).
+
+| Setting | optionscode | Zweck |
+|---|---|---|
+| `postranking_enabled` | yesno | Frontend-Seite, Header-Link und Index-Widget an/aus (Default Ja) |
+| `postranking_perpage` | numeric | Einträge pro Seite auf `postranking.php`, `0` = alle (Default 50); Pagination per `multipage()` |
+
+Alle übrigen Optionen sind **pro Rangliste** in `postranking_rankings` gespeichert.
+
+## Hooks
+| Hook | Handler | Zweck |
+|---|---|---|
+| `datahandler_post_insert_post_end` | `postranking_handle_post_insert` | Cache für neue Antwort (`$handler->return_values['pid']`) |
+| `datahandler_post_insert_thread_end` | `postranking_handle_post_insert` | Cache für ersten Beitrag eines neuen Themas |
+| `datahandler_post_insert_merge` | `postranking_handle_post_insert` | Doppelpost wurde in bestehenden Beitrag gemergt (`return_values['pid']` = Zielpost) → neu berechnen |
+| `datahandler_post_update_end` | `postranking_handle_post_update` | Cache nach Bearbeitung (`$handler->data['pid']`) |
+| `class_moderation_merge_posts` | `postranking_handle_merge_posts` | `$arguments['pids']` neu berechnen (Ziel-Post hat neuen Text, andere sind gelöscht) |
+| `class_moderation_delete_post` | `postranking_handle_delete_post` | Cache-Zeile der `pid` löschen (optional, Aufräumen) |
+| `global_intermediate` | `postranking_handle_header` | `{$postranking_link}` bereitstellen, nur wenn Plugin aktiv und mind. eine Rangliste sichtbar |
+| `index_end` | `postranking_handle_index` | `{$postranking_index}` füllen: je aktive, sichtbare Rangliste mit `index_limit > 0` eine Box mit Top X (Standardzeitraum) |
+| `admin_tools_menu` | `postranking_admin_menu` | Menüeintrag unter Tools & Wartung |
+| `admin_tools_action_handler` | `postranking_admin_action_handler` | ACP-Modul registrieren |
+| `admin_tools_permissions` | `postranking_admin_permissions` | ACP-Berechtigung |
+
+Hook-Handler, die Posts neu berechnen, laufen über `postranking_cache_posts(array $pids)` (liest `message` + `CHAR_LENGTH(message)` per Query, schreibt per `REPLACE INTO`). Alle Hook-Handler sind defensiv: Fehler/fehlende pids → still nichts tun, nie die Seite brechen.
+
+Template-Injection: `{$postranking_index}` wird in `activate()` per `find_replace_templatesets('index', '#' . preg_quote('{$forums}') . '#', "{\$forums}\n{\$postranking_index}")` eingefügt (Guard: nur wenn noch nicht vorhanden) und in `deactivate()` wieder entfernt. `{$postranking_link}` wird **nicht** automatisch eingefügt – README erklärt, wo man es ins `header`-Template setzt.
+
+## Frontend-Seite `postranking.php`
+- `define('IN_MYBB', 1); define('THIS_SCRIPT', 'postranking.php');` + `templatelist`, `global.php`; Breadcrumb über `add_breadcrumb()`.
+- Plugin deaktiviert (`postranking_enabled` = 0) → `error_no_permission()`.
+- Parameter: `id` (INT, Rangliste), `period` (STRING, validiert), `page` (INT).
+- Ohne `id`: erste sichtbare aktive Rangliste nach `disporder`. Keine sichtbar → `error_no_permission()`. `id` nicht sichtbar/inaktiv → `error_no_permission()`.
+- Oben: Auswahl der Rangliste (Tabs-Leiste mit Links – Navigation, kein Aktions-Button, `conventions.md` §9) und bei `year`/`month` ein GET-Formular mit Zeitraum-Select + `<input type="submit" class="button">`.
+- Beschreibung der Rangliste (Ausgabe über `postParser` mit `allow_mycode`, HTML aus), Zeitraum-Angabe in Klartext (`my_date()`), Hinweis auf Zählweise (mit/ohne Markup, mit/ohne Leerzeichen).
+- Tabelle (`tborder`, `thead`, `tcat`, `trow1/2`), Leerzustand-Template.
+- Nur lesend – kein POST, kein Schreibzugriff (außer Selbstheilung des Caches).
+
+## Templates (`inc/plugins/postranking/templates/`)
+`postranking_page`, `postranking_nav`, `postranking_nav_item`, `postranking_period_select`, `postranking_table`, `postranking_row`, `postranking_row_charas`, `postranking_empty`, `postranking_header_link`, `postranking_index`, `postranking_index_box`, `postranking_index_row`.
+
+## ACP-Modul (Tools & Wartung → Posting Ranking)
+Tabs über `postranking_acp_nav_tabs(string $active): void` mit `$page->output_nav_tabs()`, jede `description` nicht leer:
+1. **Ranglisten** (`list`): `Table` mit Titel, Modus, Zeitraum, Anzahl Foren, Index-Top-X, aktiv, Sortierung; `PopupMenu` mit Bearbeiten, Frontend ansehen, Löschen (Löschen per GET → `$page->output_confirm_action()`, schreibend erst beim POST).
+2. **Hinzufügen** (`add`) / **Bearbeiten** (`edit`, `id`): `Form`/`FormContainer`:
+   - Titel (Pflicht), Beschreibung (Textarea, MyCode erlaubt)
+   - Modus `chara`/`player` (`generate_radio_button`), Hinweis wenn `as_uid` fehlt
+   - Zeitraum-Typ (`generate_select_box`), Start/Ende über die native `$form->generate_date_select('period_start', $d, $m, $y)` bzw. `'period_end'` (liefert Felder `<name>_day`, `<name>_month`, `<name>_year`; Werte mit `checkdate()` prüfen; Pflicht + Start ≤ Ende nur bei `custom`; Umrechnung in Board-Zeit, Ende = 23:59:59)
+   - Foren (`generate_forum_select('forums[]', $selected, ['multiple' => true, 'size' => 10])`, mind. eins Pflicht)
+   - Gruppen (`generate_group_select('groups[]', …, ['multiple' => true])` + Checkbox „alle Gruppen“ → `-1`)
+   - Ausgeschlossene Accounts (Textarea, Usernamen kommagetrennt → beim Speichern in uids aufgelöst; unbekannte Namen → Fehlermeldung mit den Namen; beim Bearbeiten werden uids wieder als Namen angezeigt)
+   - HTML/MyCode mitzählen (`generate_yes_no_radio`), Leerzeichen mitzählen (`generate_yes_no_radio`)
+   - Sichtbar für (`generate_group_select` multiple + „alle“ → `-1`)
+   - Index-Widget Top X (`generate_numeric_field`, 0 = aus), aktiv (yes/no), Sortierung (numeric)
+   - Speichern nur bei `$mybb->request_method === 'post'`; Validierungsfehler über `$page->output_inline_error()`; Erfolg `flash_message()` + `admin_redirect()`; `log_admin_action()`.
+3. **Neu aufbauen** (`rebuild`): Erklärung + Formular „Zeichen-Cache neu aufbauen“ (POST). Batchweise (z. B. 500 Posts je Durchlauf nach `pid` aufsteigend, `start`-Parameter), danach Auto-Weiter-Formular (POST, mit Fortschritt) bis fertig; im ersten Batch `TRUNCATE`, im letzten verwaiste Zeilen löschen. Erfolg per `flash_message()`.
+Einstellungen (enabled, perpage) liegen in ACP → Konfiguration → Einstellungen → Posting Ranking.
+
+## Eigene Hooks / API
+- Öffentliche Funktion `postranking_get_ranking(int $id, string $period = ''): array` (Zeilen der Rangliste, ungeescaped) – damit andere Plugins/Templates die Daten nutzen können.
+- Eigener Hook `postranking_rows` (Argument per Referenz: `['ranking' => $ranking, 'rows' => &$rows]`) nach der Aggregation, vor dem Rendern. In README dokumentieren.
+
+## Abhängigkeiten
+Keine Pflicht-Abhängigkeiten. **Optional:** EnhancedAccountSwitcher (Spalte `users.as_uid`) für den Modus `player`; Erkennung über `$db->field_exists('as_uid', 'users')` (Muster wie Anschlusssuche `AccountResolver`).
+
+## Berechtigungen
+- **Rangliste ansehen:** Haupt-/Zusatzgruppe des betrachtenden Accounts (Gäste = Gruppe 1) in `view_groups` oder `view_groups` = `-1`; Rangliste `active = 1`; Setting `postranking_enabled`.
+- **Index-Widget / Header-Link:** gleiche Sichtbarkeitsprüfung (`postranking_user_can_view(array $ranking): bool`).
+- **ACP:** Berechtigung über `admin_tools_permissions`.
+- Keine schreibenden Frontend-Aktionen.
+
+## Branches (`conventions.md` §12)
+- **`main`:** generisch. CSS mit plugin-eigenen Variablen `--postranking-*` (im Plugin-CSS selbst auf `:root` bzw. `.postranking` definiert), Stylesheet nach `boilerplate.md` §6 in alle Themes, Standard-MyBB-Klassen.
+- **`h4w`:** nach Fertigstellung von `main` abgezweigt, danach nur noch `main` → `h4w` mergen. Anpassungen nach Style-Kit `docs/plugin-integration.md`: Farben als `var(--h4w-…, #fallback)`, Index-Widget als `.h4w-card` (`__title`, `__meta`), Tabelle in `.h4w-table-scroll`, Chara-Liste/Zählweise als `.h4w-badge`/`.h4w-muted`, Media Queries 768/480 px am Dateiende, keine festen Breiten > 300 px. Stylesheet nur im Master-Style (tid 1) mit `attachedto` = `postranking.php|index.php`. Index-Injection gegen das Index-Template des Style-Kits prüfen. Jede Anpassung in `H4W.md` (nur auf `h4w`) dokumentieren.
+
+## What NOT to change
+- Cache **nur pro `pid`**; Forum/Datum/Autor\*in/Sichtbarkeit **immer live per JOIN** – keine fid/uid/dateline-Spalten in `postranking_chars`, keine Summentabelle pro Account/Zeitraum.
+- Selbstheilung über `msg_len` (MySQL `CHAR_LENGTH`) **nicht** durch einen Vergleich mit PHP-Längen ersetzen (Zeichensatz-Abweichungen würden Endlos-Neuberechnung auslösen).
+- Eigener Markup-Strip-Helper ist Absicht (`text_parse_message()` reicht für eigene MyCodes/HTML nicht).
+- **Keine** automatische Unterforen-Vererbung – nur exakt gewählte Foren zählen.
+- Gruppenfilter beachtet Haupt- **und** Zusatzgruppen, aktueller Stand.
+- Settings in `install()`/`uninstall()`, Templates/Stylesheet/Index-Injection in `activate()`/`deactivate()`.
+- `h4w`-Spezifisches (`--h4w-*`, `.h4w-*`-Klassen) nie auf `main`.

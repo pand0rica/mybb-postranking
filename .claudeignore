@@ -1,0 +1,7 @@
+# Nach .claudeignore im Plugin-Repo kopieren.
+# Hält Sensibles/Rauschen aus dem KI-Kontext.
+.vscode/sftp.json
+*.sql
+*.dump
+*.bak
+docs/screenshots/*.png
