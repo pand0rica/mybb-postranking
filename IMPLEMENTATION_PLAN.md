@@ -159,7 +159,7 @@ Alle Kit-Pfade relativ zu `<Dev-Kit>`.
 - **Abnahme:** Lifecycle grün, Selbsttest 0 failed, keine Fixture-Reste.
 
 ## Schritt 12 – Branch `h4w`
-- [ ] **Ziel:** Erst wenn `main` fertig und committet ist: Branch `h4w` von `main` anlegen. Anpassungen laut
+- [x] **Ziel:** Erst wenn `main` fertig und committet ist: Branch `h4w` von `main` anlegen. Anpassungen laut
       `PROJECT_CONTEXT.md` „Branches“ nach Style-Kit `docs/plugin-integration.md`:
       CSS-Farben als `var(--h4w-…, #fallback)`, Index-Widget als `.h4w-card`, Tabelle in `.h4w-table-scroll`,
       Badges/Text-Helfer, Stylesheet nur im Master-Style (tid 1). Index-Injection gegen das Index-Template
