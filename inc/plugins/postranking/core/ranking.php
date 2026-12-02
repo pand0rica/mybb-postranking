@@ -353,10 +353,12 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
     $with_deleted = !empty($ranking['include_deleted']) && postranking_has_deleted_table();
     $where_deleted = $with_deleted ? postranking_build_where($ranking, $bounds['start'], $bounds['end'], true) : '';
 
-    // Self-healing before reading the cache.
+    // Self-healing before reading the cache (word counts of old cache rows in limited batches).
     postranking_heal_cache($where);
+    postranking_heal_words($where);
     if ($where_deleted !== '') {
         postranking_heal_cache($where_deleted, true);
+        postranking_heal_words($where_deleted, true);
     }
 
     $column = postranking_count_column($ranking);
@@ -365,10 +367,11 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
 
     $extra_select = $has_as_uid ? ', u.as_uid' : '';
     $extra_group = $has_as_uid ? ', u.as_uid' : '';
+    $words_select = postranking_words_select();
 
     $query = $db->query(
         'SELECT p.uid, u.username, u.usergroup, u.displaygroup' . $extra_select . ',
-                SUM(c.' . $column . ') AS chars, COUNT(*) AS posts
+                SUM(c.' . $column . ') AS chars, COUNT(*) AS posts' . $words_select . '
          FROM ' . TABLE_PREFIX . 'posts p
          INNER JOIN ' . TABLE_PREFIX . 'threads t ON (t.tid = p.tid)
          INNER JOIN ' . TABLE_PREFIX . 'users u ON (u.uid = p.uid)
@@ -387,6 +390,8 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
             'as_uid'       => (int)($row['as_uid'] ?? 0),
             'chars'        => (int)$row['chars'],
             'posts'        => (int)$row['posts'],
+            'words'        => (int)$row['words'],
+            'words_missing' => (int)$row['words_missing'],
             'deleted'      => false,
         ];
     }
@@ -394,7 +399,7 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
     if ($where_deleted !== '') {
         $deleted_query = $db->query(
             'SELECT d.id, d.username, d.main_uid,
-                    SUM(c.' . $column . ') AS chars, COUNT(*) AS posts
+                    SUM(c.' . $column . ') AS chars, COUNT(*) AS posts' . $words_select . '
              FROM ' . TABLE_PREFIX . 'posts p
              INNER JOIN ' . TABLE_PREFIX . 'threads t ON (t.tid = p.tid)
              INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (d.username = p.username)
@@ -412,6 +417,8 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
                 'as_uid'       => (int)$row['main_uid'],
                 'chars'        => (int)$row['chars'],
                 'posts'        => (int)$row['posts'],
+                'words'        => (int)$row['words'],
+                'words_missing' => (int)$row['words_missing'],
                 'deleted'      => true,
             ];
         }
@@ -433,10 +440,12 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
                 $key = 'u' . $writer['uid'];
             }
             if (!isset($groups[$key])) {
-                $groups[$key] = ['chars' => 0, 'posts' => 0, 'charas' => []];
+                $groups[$key] = ['chars' => 0, 'posts' => 0, 'words' => 0, 'words_missing' => 0, 'charas' => []];
             }
             $groups[$key]['chars'] += $writer['chars'];
             $groups[$key]['posts'] += $writer['posts'];
+            $groups[$key]['words'] += $writer['words'];
+            $groups[$key]['words_missing'] += $writer['words_missing'];
             $groups[$key]['charas'][] = postranking_writer_to_row($writer);
         }
 
@@ -484,6 +493,8 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
             }
             $row['chars'] = $group['chars'];
             $row['posts'] = $group['posts'];
+            $row['words'] = $group['words'];
+            $row['words_missing'] = $group['words_missing'];
             $row['charas'] = $group['charas'];
             $rows[] = $row;
         }
@@ -535,9 +546,61 @@ function postranking_writer_to_row(array $writer): array
         'displaygroup' => (int)$writer['displaygroup'],
         'chars'        => (int)$writer['chars'],
         'posts'        => (int)$writer['posts'],
+        'words'        => (int)($writer['words'] ?? 0),
+        'words_missing' => (int)($writer['words_missing'] ?? 0),
         'deleted'      => !empty($writer['deleted']),
         'charas'       => [],
     ];
+}
+
+/**
+ * Extra SELECT columns for the word count of a writer (cache alias c). Words were added to the
+ * cache in a later migration: without the column both values are 0, posts not counted yet are
+ * reported in words_missing.
+ *
+ * @return string ', ... AS words, ... AS words_missing'
+ */
+function postranking_words_select(): string
+{
+    global $db;
+
+    static $has_words = null;
+    if ($has_words === null) {
+        $has_words = (bool)$db->field_exists('words', 'postranking_chars');
+    }
+    if (!$has_words) {
+        return ', 0 AS words, 0 AS words_missing';
+    }
+
+    return ', COALESCE(SUM(c.words), 0) AS words, SUM(CASE WHEN c.words IS NULL THEN 1 ELSE 0 END) AS words_missing';
+}
+
+/**
+ * Totals of a computed ranking ("what we achieved together" box above the table).
+ *
+ * @param array $rows Rows from postranking_aggregate_ranking() (all of them, not only the current page).
+ * @return array entries (rows), charas (writing accounts), posts, chars, words, words_complete (bool)
+ */
+function postranking_summarize_rows(array $rows): array
+{
+    $summary = ['entries' => 0, 'charas' => 0, 'posts' => 0, 'chars' => 0, 'words' => 0, 'words_complete' => true];
+
+    foreach ($rows as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $summary['entries']++;
+        $charas = (isset($row['charas']) && is_array($row['charas'])) ? count($row['charas']) : 0;
+        $summary['charas'] += max(1, $charas);
+        $summary['posts'] += (int)($row['posts'] ?? 0);
+        $summary['chars'] += (int)($row['chars'] ?? 0);
+        $summary['words'] += (int)($row['words'] ?? 0);
+        if (!isset($row['words']) || (int)($row['words_missing'] ?? 0) > 0) {
+            $summary['words_complete'] = false;
+        }
+    }
+
+    return $summary;
 }
 
 /**

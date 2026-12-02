@@ -254,3 +254,78 @@ function postranking_render_stats(): string
 
     return $postranking_stats;
 }
+
+/**
+ * Renders the "achieved together" box of a ranking page: totals of all rows in the selected period
+ * with the ranking's criteria (forums, groups, exclusions, count mode). '' if there are no rows.
+ *
+ * @param array  $ranking      Normalized ranking.
+ * @param array  $rows         All rows of the ranking (not only the current page).
+ * @param string $period_label Escaped period label.
+ * @return string HTML
+ */
+function postranking_render_summary(array $ranking, array $rows, string $period_label): string
+{
+    global $templates, $lang;
+
+    $summary = postranking_summarize_rows($rows);
+    if ($summary['entries'] === 0 || $summary['chars'] <= 0) {
+        return '';
+    }
+
+    $number = function (string $value) use ($templates): string {
+        $stat_value = $value;
+        $html = '';
+        eval('$html = "' . $templates->get('postranking_stats_number') . '";');
+
+        return $html;
+    };
+
+    // Same condition as the aggregation: without the account switcher every chara counts for itself.
+    $player_mode = ($ranking['mode'] === 'player' && postranking_has_as_uid());
+    $tiles = [];
+    if ($player_mode) {
+        $tiles[] = [my_number_format($summary['entries']), $lang->postranking_summary_label_players];
+    }
+    $tiles[] = [my_number_format($summary['charas']), $lang->postranking_stats_label_writers];
+    $tiles[] = [my_number_format($summary['posts']), $lang->postranking_stats_label_posts];
+    $tiles[] = [my_number_format($summary['chars']), $lang->postranking_stats_label_chars];
+    if ($summary['words'] > 0) {
+        $tiles[] = [my_number_format($summary['words']), $lang->postranking_stats_label_words];
+    }
+    if (!$player_mode && $summary['posts'] > 0) {
+        $tiles[] = [my_number_format((int)round($summary['chars'] / $summary['posts'])), $lang->postranking_summary_label_avg];
+    }
+
+    $stats_tiles = '';
+    foreach ($tiles as $tile) {
+        $stat_value = $tile[0];
+        $stat_label = $tile[1];
+        $tile_html = '';
+        eval('$tile_html = "' . $templates->get('postranking_stats_tile') . '";');
+        $stats_tiles .= $tile_html;
+    }
+
+    // Comparison sentence: novels (about 80,000 words) from two on, otherwise book pages (about 250 words).
+    $stats_compare = '';
+    $novels = (int)floor($summary['words'] / 80000);
+    $book_pages = (int)floor($summary['words'] / 250);
+    if ($novels >= 2) {
+        $stats_compare = $lang->sprintf($lang->postranking_stats_novels, $number(my_number_format($novels)));
+    } elseif ($book_pages >= 2) {
+        $stats_compare = $lang->sprintf($lang->postranking_summary_pages, $number(my_number_format($book_pages)));
+    }
+
+    $summary_intro = ($ranking['period_type'] === 'all')
+        ? $lang->postranking_summary_intro_all
+        : $lang->sprintf($lang->postranking_summary_intro, $period_label);
+    $stats_note = $lang->postranking_summary_note;
+    if (!$summary['words_complete']) {
+        $stats_note .= ' ' . $lang->postranking_summary_words_pending;
+    }
+
+    $postranking_summary = '';
+    eval('$postranking_summary = "' . $templates->get('postranking_summary') . '";');
+
+    return $postranking_summary;
+}

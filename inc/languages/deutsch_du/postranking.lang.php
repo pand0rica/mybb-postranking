@@ -42,6 +42,14 @@ $l['postranking_stats_label_words'] = "Wörter";
 $l['postranking_stats_novels'] = "Das sind ungefähr {1} Romane mit je rund 300 Seiten (ca. 80.000 Wörter).";
 $l['postranking_stats_note'] = "Gezählt werden alle sichtbaren Beiträge in den Spielforen seit dem ersten Beitrag, auch die von inzwischen gelöschten Charas. Zeichen ohne HTML und MyCode, mit Leerzeichen.";
 $l['postranking_stats_pending'] = "Ältere Beiträge werden gerade noch ausgezählt, die Zahlen wachsen also noch.";
+$l['postranking_summary_title'] = "Gemeinsam geschafft";
+$l['postranking_summary_intro'] = "Das haben alle, die in dieser Rangliste mitzählen, im Zeitraum <strong>{1}</strong> zusammen geschrieben:";
+$l['postranking_summary_intro_all'] = "Das haben alle, die in dieser Rangliste mitzählen, bisher zusammen geschrieben:";
+$l['postranking_summary_label_players'] = "Personen";
+$l['postranking_summary_label_avg'] = "Ø Zeichen pro Beitrag";
+$l['postranking_summary_pages'] = "Das sind ungefähr {1} Buchseiten (ca. 250 Wörter pro Seite).";
+$l['postranking_summary_note'] = "Gezählt wird genau das, was auch in die Rangliste eingeht: dieselben Foren, Gruppen und Zählweise. Wörter immer ohne HTML und MyCode.";
+$l['postranking_summary_words_pending'] = "Bei älteren Beiträgen werden die Wörter gerade noch nachgezählt, diese Zahl wächst also noch.";
 $l['postranking_intro_default'] = "Hier siehst du, wie viel geschrieben wird. Gezählt werden die Zeichen aller Beiträge in den Foren, die für die jeweilige Rangliste ausgewählt sind.
 
 Manche Ranglisten werten jeden Chara für sich, andere fassen alle Charas einer Person zusammen. Dann zeigt ein Balken unter dem Namen, wie viel auf welchen Chara entfällt; ein Klick darauf öffnet die Liste der Charas.

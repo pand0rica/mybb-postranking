@@ -5,7 +5,7 @@
 define('IN_MYBB', 1);
 define('THIS_SCRIPT', 'postranking.php');
 
-$templatelist = 'postranking_page,postranking_overview,postranking_overview_card,postranking_stats,postranking_stats_tile,postranking_stats_number,postranking_nav,postranking_nav_item,postranking_period_select,postranking_table,'
+$templatelist = 'postranking_page,postranking_summary,postranking_overview,postranking_overview_card,postranking_stats,postranking_stats_tile,postranking_stats_number,postranking_nav,postranking_nav_item,postranking_period_select,postranking_table,'
     . 'postranking_row,postranking_row_charas,postranking_row_alias,postranking_bar_segment,postranking_chara_item,'
     . 'postranking_deleted_badge,postranking_empty,multipage,multipage_end,multipage_jump_page,'
     . 'multipage_nextpage,multipage_page,multipage_page_current,multipage_page_link_current,multipage_prevpage,multipage_start';
@@ -94,8 +94,11 @@ if (!empty($options)) {
     eval('$postranking_period_select = "' . $templates->get('postranking_period_select') . '";');
 }
 
-// Pagination.
+// Totals of the whole ranking in the selected period ("achieved together").
 $rows_all = $result['rows'];
+$postranking_summary = postranking_render_summary($ranking, $rows_all, $period_label);
+
+// Pagination.
 $total = count($rows_all);
 $perpage = max(0, (int)($mybb->settings['postranking_perpage'] ?? 50));
 $multipage = '';

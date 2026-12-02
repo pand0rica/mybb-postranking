@@ -21,6 +21,7 @@
 </tr>
 </table>
 <br />
+{$postranking_summary}
 {$postranking_table}
 {$multipage}
 </div>

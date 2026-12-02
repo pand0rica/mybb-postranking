@@ -42,6 +42,14 @@ $l['postranking_stats_label_words'] = "Words";
 $l['postranking_stats_novels'] = "That is about {1} novels of roughly 300 pages each (about 80,000 words).";
 $l['postranking_stats_note'] = "Counts every visible post in the roleplay forums since the first post, including characters that have been deleted since. Characters without HTML and MyCode, with spaces.";
 $l['postranking_stats_pending'] = "Older posts are still being counted, so the numbers will grow a little.";
+$l['postranking_summary_title'] = "Achieved together";
+$l['postranking_summary_intro'] = "This is what everyone counted in this ranking wrote together in the period <strong>{1}</strong>:";
+$l['postranking_summary_intro_all'] = "This is what everyone counted in this ranking has written together so far:";
+$l['postranking_summary_label_players'] = "People";
+$l['postranking_summary_label_avg'] = "Avg. characters per post";
+$l['postranking_summary_pages'] = "That is about {1} book pages (about 250 words per page).";
+$l['postranking_summary_note'] = "Counts exactly what goes into the ranking: the same forums, groups and counting method. Words are always counted without HTML and MyCode.";
+$l['postranking_summary_words_pending'] = "Words of older posts are still being counted, so this number will grow a little.";
 $l['postranking_intro_default'] = "This page shows how much is being written. Each ranking counts the characters of all posts in the forums selected for it.
 
 Some rankings list every character on its own, others add up all characters of one person. In that case a bar below the name shows how the total splits between the characters; click it to open the list.
