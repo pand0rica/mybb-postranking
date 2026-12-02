@@ -37,7 +37,7 @@ RPG-Foren wollen sichtbar machen, wer wie viel im Inplay schreibt. Die Forenleit
 | Tabelle (`TABLE_PREFIX .`) | Zweck | Wichtige Spalten |
 |---|---|---|
 | `postranking_rankings` | Eine Zeile je Rangliste (Konfiguration) | `id` INT AI PK · `title` VARCHAR(255) · `description` TEXT · `mode` VARCHAR(10) `chara`/`player` · `period_type` VARCHAR(10) `year`/`month`/`custom`/`all` · `period_start` INT, `period_end` INT (Unix-Time, nur `custom`; `period_end` = Ende des Tages inkl.) · `forums` TEXT (CSV fids) · `groups` TEXT (CSV gids, `-1` = alle) · `exclude_uids` TEXT (CSV uids) · `count_markup` TINYINT(1) DEFAULT 0 · `count_whitespace` TINYINT(1) DEFAULT 1 · `view_groups` TEXT (CSV gids, `-1` = alle inkl. Gäste) · `index_limit` INT DEFAULT 0 (0 = kein Index-Widget) · `active` TINYINT(1) DEFAULT 1 · `disporder` INT DEFAULT 0 · `include_deleted` TINYINT(1) DEFAULT 1 (gelöschte Charas mitzählen) |
-| `postranking_chars` | Zeichen-Cache **je Beitrag** | `pid` INT PK (kein AI) · `msg_len` INT (`CHAR_LENGTH(p.message)` laut MySQL zum Berechnungszeitpunkt) · `chars_markup_ws` · `chars_markup_nows` · `chars_plain_ws` · `chars_plain_nows` (alle INT UNSIGNED DEFAULT 0) |
+| `postranking_chars` | Zeichen-Cache **je Beitrag** | `pid` INT PK (kein AI) · `msg_len` INT (`CHAR_LENGTH(p.message)` laut MySQL zum Berechnungszeitpunkt) · `chars_markup_ws` · `chars_markup_nows` · `chars_plain_ws` · `chars_plain_nows` (alle INT UNSIGNED DEFAULT 0) · `words` INT UNSIGNED NULL (Wörter des Texts ohne Markup; NULL = noch nicht gezählt, Gesamtstatistik füllt schrittweise nach) |
 | `postranking_deleted` | Gelöschte Charas: Name → Hauptaccount | `id` INT AI PK · `username` VARCHAR(120) UNIQUE (Name wie in `posts.username`) · `old_uid` INT (ehemalige uid, 0 = unbekannt) · `main_uid` INT (Hauptaccount, 0 = eigene Person) · `usergroup` INT, `additionalgroups` VARCHAR(255) (Gruppen beim Löschen; `usergroup` = 0 bei Handeinträgen) · `deleted_at` INT · `source` VARCHAR(10) `auto`/`manual`. Zeichensatz/Kollation werden von `posts.username` übernommen (`SHOW FULL COLUMNS`, `postranking_username_collation()`), bei bestehender Tabelle per `CONVERT TO` angeglichen – sonst bricht der JOIN mit „Illegal mix of collations“ ab (MySQL 8: Spalten oft `utf8mb4_0900_ai_ci`, `build_create_table_collation()` liefert `utf8mb4_general_ci`). |
 
 Schema-Konventionen: `conventions.md` §4 (InnoDB, utf8, `TABLE_PREFIX`).
@@ -102,6 +102,8 @@ Angelegt in `install()`, entfernt in `uninstall()` (nicht in activate/deactivate
 |---|---|---|
 | `postranking_enabled` | yesno | Frontend-Seite, Header-Link und Index-Widget an/aus (Default Ja) |
 | `postranking_perpage` | numeric | Einträge pro Seite auf `postranking.php`, `0` = alle (Default 50); Pagination per `multipage()` |
+| `postranking_stats` | yesno | Gesamtstatistik auf der Startseite (Default Ja) |
+| `postranking_stats_forums` | forumselect | Foren der Gesamtstatistik; nichts gewählt = Foren aller aktiven Ranglisten, `-1` = alle Foren |
 | `postranking_intro` | textarea | Erklärtext der Startseite (MyCode, kein HTML); leer = mitgelieferter Text `postranking_intro_default` aus der Sprachdatei |
 
 Alle übrigen Optionen sind **pro Rangliste** in `postranking_rankings` gespeichert.
@@ -136,8 +138,11 @@ Template-Injection: `{$postranking_index}` wird in `activate()` per `find_replac
 - Tabelle (`tborder`, `thead`, `tcat`, `trow1/2`), Leerzustand-Template.
 - Nur lesend – kein POST, kein Schreibzugriff (außer Selbstheilung des Caches).
 
+### Gesamtstatistik (Startseite, `core/stats.php`)
+„Was wir gemeinsam geschrieben haben“: alle sichtbaren Beiträge (`p.visible = 1`, `t.visible = 1`) in den Statistik-Foren seit dem ersten Beitrag, **unabhängig von Account, Gruppe oder Löschung** – Beiträge, Zeichen (`chars_plain_ws`), Wörter (`words`), verschiedene Autor*innen-Namen, erster Beitrag. Darstellung als ein Satz mit hervorgehobenen Zahlen (`postranking_stats`, `postranking_stats_number`), ab zwei „Romanen“ (80.000 Wörter) ein Vergleich. Ergebnis 10 Minuten im Datacache `postranking_stats` (Schlüssel = md5 der WHERE-Bedingung), aber nur, wenn vollständig. Fehlende/alte Cache-Zeilen oder `words IS NULL` werden pro Aufruf **höchstens 2000** nachgezählt (Seite bleibt schnell); bis dahin Hinweis „wird noch ausgezählt“. ACP „Neu aufbauen“ füllt alles auf einmal. Wörter: `[\p{L}\p{N}]+` mit Apostroph/Bindestrich verbunden.
+
 ## Templates (`inc/plugins/postranking/templates/`)
-`postranking_page`, `postranking_overview`, `postranking_overview_card`, `postranking_nav`, `postranking_nav_item`, `postranking_period_select`, `postranking_table`, `postranking_row`, `postranking_row_charas`, `postranking_row_alias`, `postranking_bar_segment`, `postranking_chara_item`, `postranking_deleted_badge`, `postranking_empty`, `postranking_header_link`, `postranking_index`, `postranking_index_box`, `postranking_index_row`.
+`postranking_page`, `postranking_overview`, `postranking_overview_card`, `postranking_stats`, `postranking_stats_number`, `postranking_nav`, `postranking_nav_item`, `postranking_period_select`, `postranking_table`, `postranking_row`, `postranking_row_charas`, `postranking_row_alias`, `postranking_bar_segment`, `postranking_chara_item`, `postranking_deleted_badge`, `postranking_empty`, `postranking_header_link`, `postranking_index`, `postranking_index_box`, `postranking_index_row`.
 
 ## ACP-Modul (Tools & Wartung → Posting Ranking)
 Tabs über `postranking_acp_nav_tabs(string $active): void` mit `$page->output_nav_tabs()`, jede `description` nicht leer:

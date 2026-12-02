@@ -200,6 +200,14 @@ Alle Kit-Pfade relativ zu `<Dev-Kit>`.
   `assets/postranking.css`, Sprachdateien, Setting in `postranking_install_settings()` (läuft auch in `activate()`)
 - **Abnahme:** Selbsttest „start page“; Sichtprüfung Desktop + 375 px; Setting erscheint nach Deaktivieren/Aktivieren.
 
+## Schritt 16 – Gesamtstatistik auf der Startseite
+- [x] **Ziel:** Beiträge, Zeichen und Wörter aller sichtbaren Beiträge in den Statistik-Foren seit Forenbeginn als Satz
+      („Was wir gemeinsam geschrieben haben“), Cache-Spalte `words` (Migration, NULL = ungezählt), begrenztes Nachzählen,
+      Datacache 10 min, Settings `postranking_stats` / `postranking_stats_forums`.
+- **Dateien:** `core/stats.php`, `core/counter.php` (`postranking_count_words()`), `inc/plugins/postranking.php`,
+  `postranking.php`, Templates `postranking_stats`, `postranking_stats_number`, CSS, Sprachdateien
+- **Abnahme:** Selbsttest „overall statistics“ + Wortzählung; Testforum: Cache neu aufbauen, Zahlen plausibel, Seite < 1 s.
+
 ---
 
 Begleitdateien (README, PLUGIN_POST.html, CHANGELOG, LICENSE, FUNDING) macht Phase 3 (Review).

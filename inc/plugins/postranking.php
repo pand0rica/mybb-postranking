@@ -19,6 +19,7 @@ require_once MYBB_ROOT . 'inc/plugins/postranking/core/counter.php';
 require_once MYBB_ROOT . 'inc/plugins/postranking/core/period.php';
 require_once MYBB_ROOT . 'inc/plugins/postranking/core/ranking.php';
 require_once MYBB_ROOT . 'inc/plugins/postranking/core/deleted.php';
+require_once MYBB_ROOT . 'inc/plugins/postranking/core/stats.php';
 require_once MYBB_ROOT . 'inc/plugins/postranking/core/hooks.php';
 
 // Post hooks run in the frontend and in the ACP (the ACP can edit posts as well).
@@ -105,6 +106,7 @@ function postranking_install(): void
         `chars_markup_nows` INT(10) UNSIGNED NOT NULL DEFAULT 0,
         `chars_plain_ws`    INT(10) UNSIGNED NOT NULL DEFAULT 0,
         `chars_plain_nows`  INT(10) UNSIGNED NOT NULL DEFAULT 0,
+        `words`             INT(10) UNSIGNED NULL DEFAULT NULL,
         PRIMARY KEY (`pid`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;");
 
@@ -127,6 +129,13 @@ function postranking_migrate(): void
             ADD COLUMN `include_deleted` TINYINT(1) NOT NULL DEFAULT 1 AFTER `count_whitespace`');
     }
     postranking_create_deleted_table();
+
+    // Word count for the overall statistics. NULL = not counted yet; filled step by step by the
+    // statistics and completely by the ACP cache rebuild.
+    if (!$db->field_exists('words', 'postranking_chars')) {
+        $db->write_query('ALTER TABLE `' . TABLE_PREFIX . 'postranking_chars`
+            ADD COLUMN `words` INT(10) UNSIGNED NULL DEFAULT NULL AFTER `chars_plain_nows`');
+    }
 }
 
 /**
@@ -152,6 +161,7 @@ function postranking_uninstall(): void
 
     $db->delete_query('settings', "name LIKE 'postranking\\_%'");
     $db->delete_query('settinggroups', "name = 'postranking'");
+    $db->delete_query('datacache', "title = 'postranking_stats'");
     rebuild_settings();
 }
 
@@ -199,6 +209,22 @@ function postranking_install_settings(): void
             'optionscode' => 'textarea',
             'value'       => '',
             'disporder'   => 3,
+        ],
+        [
+            'name'        => 'postranking_stats',
+            'title'       => 'Show overall statistics',
+            'description' => 'Shows posts, characters and words written together since the first post on the start page.',
+            'optionscode' => 'yesno',
+            'value'       => '1',
+            'disporder'   => 4,
+        ],
+        [
+            'name'        => 'postranking_stats_forums',
+            'title'       => 'Forums of the overall statistics',
+            'description' => 'Forums whose posts count for the overall statistics. Select none to use the forums of all active rankings.',
+            'optionscode' => 'forumselect',
+            'value'       => '',
+            'disporder'   => 5,
         ],
     ];
 

@@ -125,6 +125,10 @@ check('script block plain', 4, postranking_count_chars('<script>alert(1)</script
 check('img url plain', 4, postranking_count_chars('[img]https://example.org/a.png[/img]Text')['chars_plain_ws']);
 check('img with attrs plain', 4, postranking_count_chars('[img=100x100]https://example.org/a.png[/img]Text')['chars_plain_ws']);
 check('url tag keeps text', 8, postranking_count_chars('[url=https://example.org]Beispiel[/url]')['chars_plain_ws']);
+check('words: apostrophe and hyphen join, dash and ? do not', 6, postranking_count_words("Hallo Welt, geht's Jean-Luc? 42 \u{2013} ok"));
+check('words: umlauts', 3, postranking_count_words("\u{00C4}rger \u{00FC}ber Stra\u{00DF}e"));
+check('words in count_chars (markup removed)', 2, postranking_count_chars('[b]Hallo[/b] <i>Welt</i>')['words']);
+check('words: punctuation only', 0, postranking_count_words(' ... '));
 check('entity amp plain', 1, postranking_count_chars('&amp;')['chars_plain_ws']);
 
 $c = postranking_count_chars("a b\nc\t d");
@@ -526,6 +530,40 @@ check('nav: ranking tab present, not active', 1, preg_match('#<li class="postran
 check('nav: ranking tab active on ranking page', 1, preg_match('#postranking_tab_active"><a href="postranking.php\?id=4242">#', postranking_render_nav([$card_ranking], 4242)));
 check('format_text: empty stays empty', '', postranking_format_text("  \n"));
 check('default intro renders its MyCode', true, strpos(postranking_format_text($lang->postranking_intro_default), 'mycode_i') !== false);
+
+echo "\n[overall statistics]\n";
+$mybb->settings['postranking_stats'] = '1';
+$mybb->settings['postranking_stats_forums'] = (string)$fid_in;
+check('stats forums from setting', [$fid_in], postranking_stats_forums());
+$db->update_query('postranking_chars', ['words' => 'NULL'], 'pid = ' . $p_a1, '', true);
+$stats = postranking_get_total_stats(true);
+check('stats posts (visible posts in visible threads, all time)', 8, $stats['posts']);
+check('stats chars (plain, with spaces)', 3099, $stats['chars']);
+check('stats words (missing word count healed)', 8, $stats['words']);
+check('stats writers (distinct names)', 1, $stats['writers']);
+check('stats first post', $t_old, $stats['first']);
+check('stats complete', true, $stats['complete']);
+check('stats cached in datacache', 8, (int)($cache->read('postranking_stats')['data']['posts'] ?? 0));
+$mybb->settings['postranking_stats_forums'] = '';
+$expected_forums = [];
+foreach (postranking_db_get_rankings(true) as $r) {
+    foreach ($r['forums'] as $f) {
+        $expected_forums[(int)$f] = (int)$f;
+    }
+}
+ksort($expected_forums);
+check('stats forums fall back to the ranking forums', array_values($expected_forums), postranking_stats_forums());
+$mybb->settings['postranking_stats_forums'] = '-1';
+check('stats forums: -1 = all forums', null, postranking_stats_forums());
+$mybb->settings['postranking_stats_forums'] = (string)$fid_in;
+$html = postranking_render_stats();
+check('stats block shows the characters', true, strpos($html, '>' . my_number_format(3099) . '<') !== false);
+check('stats block without novel line below two novels', true, strpos($html, 'postranking_stats_compare"></p>') !== false);
+$mybb->settings['postranking_stats'] = '0';
+check('stats block off by setting', '', postranking_render_stats());
+$mybb->settings['postranking_stats'] = '1';
+$mybb->settings['postranking_stats_forums'] = '';
+$db->delete_query('datacache', "title = 'postranking_stats'");
 
 echo "\n[self-healing on edit]\n";
 $db->update_query('posts', ['message' => $db->escape_string(str_repeat('x', 260))], 'pid = ' . $p_b1);

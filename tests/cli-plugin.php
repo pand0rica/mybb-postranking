@@ -83,6 +83,8 @@ function postranking_cli_status(): void
     echo 'table postranking_rankings : ' . ($db->table_exists('postranking_rankings') ? 'present' : 'MISSING') . "\n";
     echo 'table postranking_chars    : ' . ($db->table_exists('postranking_chars') ? 'present' : 'MISSING') . "\n";
     echo 'table postranking_deleted  : ' . ($db->table_exists('postranking_deleted') ? 'present' : 'MISSING') . "\n";
+    echo 'column words               : ' . (($db->table_exists('postranking_chars') && $db->field_exists('words', 'postranking_chars')) ? 'present' : 'MISSING') . "
+";
     echo 'column include_deleted     : ' . (($db->table_exists('postranking_rankings') && $db->field_exists('include_deleted', 'postranking_rankings')) ? 'present' : 'MISSING') . "\n";
     echo 'settings                   : ' . $count('settings', "name LIKE 'postranking\\_%'") . "\n";
     echo 'settinggroups              : ' . $count('settinggroups', "name = 'postranking'") . "\n";
@@ -120,10 +122,13 @@ if ($cmd === 'install') {
     $db->update_query('settings', ['value' => '50'], "name = 'postranking_perpage'");
     rebuild_settings();
 } elseif ($cmd === 'migrate') {
-    // Simulates an older install: no include_deleted column, no deleted table.
+    // Simulates an older install: no include_deleted / words column, no deleted table.
     // The deleted table is only dropped when it is empty, so real mappings are never lost.
     if ($db->field_exists('include_deleted', 'postranking_rankings')) {
         $db->drop_column('postranking_rankings', 'include_deleted');
+    }
+    if ($db->field_exists('words', 'postranking_chars')) {
+        $db->drop_column('postranking_chars', 'words');
     }
     $entries = $db->table_exists('postranking_deleted')
         ? (int)$db->fetch_field($db->simple_select('postranking_deleted', 'COUNT(*) AS n'), 'n')

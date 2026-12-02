@@ -8,6 +8,7 @@
 	--postranking-tab-active-color: var(--h4w-text-on-accent, #fff);
 	--postranking-accent: var(--h4w-highlight-1, #0f5f8e);
 	--postranking-track: var(--h4w-border-light, #e3e7ea);
+	--postranking-stats-bg: var(--h4w-surface-1, #f3f6f8);
 	--postranking-gap: var(--h4w-space-2, 6px);
 	--postranking-radius: var(--h4w-radius, 3px);
 }
@@ -246,6 +247,51 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* Start page: overall statistics as one sentence, the numbers carry the emphasis */
+.postranking_stats {
+	margin: 0 0 calc(var(--postranking-gap) * 3);
+	padding: var(--h4w-space-3, 18px) var(--h4w-space-4, 22px);
+	border-radius: 0 var(--postranking-radius) var(--postranking-radius) 0;
+	border-left: 4px solid var(--postranking-accent);
+	background: var(--postranking-stats-bg);
+}
+
+.postranking_stats_title {
+	margin: 0 0 8px;
+	color: var(--postranking-muted);
+	font-size: 0.9em;
+	font-weight: normal;
+}
+
+.postranking_stats_sentence {
+	max-width: 38em;
+	margin: 0;
+	font-size: 1.45em;
+	line-height: 1.5;
+	text-wrap: balance;
+}
+
+.postranking_stats_num {
+	color: var(--postranking-accent);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.postranking_stats_compare {
+	margin: 6px 0 0;
+	font-size: 1.1em;
+}
+
+.postranking_stats_compare:empty {
+	display: none;
+}
+
+.postranking_stats_note {
+	max-width: 60em;
+	margin: 10px 0 0;
+	color: var(--postranking-muted);
+}
+
 /* Start page: explanation + one Style-Kit card per ranking (.h4w-grid / .h4w-card) */
 .postranking_intro .trow1 {
 	line-height: 1.55;
@@ -277,12 +323,24 @@
 }
 
 @media (max-width: 768px) {
+	.postranking_stats_sentence {
+		font-size: 1.25em;
+	}
+
 	.postranking_table td {
 		padding: 4px 6px;
 	}
 }
 
 @media (max-width: 480px) {
+	.postranking_stats {
+		padding: 12px 14px;
+	}
+
+	.postranking_stats_sentence {
+		font-size: 1.1em;
+	}
+
 	.postranking_tab {
 		flex: 1 1 100%;
 	}
