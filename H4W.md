@@ -29,3 +29,12 @@ injection pattern matches unchanged.
 Each bar segment carries `style="--postranking-share: N"` (a unitless share used as `flex-grow`).
 It is neither a color nor a pixel width, so it does not conflict with the Style-Kit rule
 against inline colors and widths; colors still come from the tokens above.
+
+## One-off tool: `tools/map-deleted-characters.php`
+
+Maps characters deleted before the plugin captured deletions to their main account, using the
+Character Archive plugin (`rpg_char_archive`). Not part of the plugin upload; run it via CLI from the
+MyBB root or a sub directory. Default is a dry run, `--write` applies, `--overwrite` also replaces
+entries that name another owner. Recovered characters are skipped, names without posts of deleted
+accounts are not written, names archived for several owners are reported and skipped. New entries
+carry no groups (like manual ACP entries) and count in every ranking that includes deleted characters.
