@@ -229,13 +229,19 @@ function postranking_activate(): void
         }
     }
 
-    // Stylesheet in all themes.
+    // Stylesheet only in the master style (tid 1), all themes inherit it (Style-Kit docs/plugin-integration.md, section 5).
+    // Own copies in other themes would hide the master version, so they are removed.
     $css_path = MYBB_ROOT . 'inc/plugins/postranking/assets/postranking.css';
     if (file_exists($css_path)) {
         $css = $db->escape_string((string)file_get_contents($css_path));
         $themes = $db->simple_select('themes', 'tid');
         while ($theme = $db->fetch_array($themes)) {
             $tid = (int)$theme['tid'];
+            if ($tid !== 1) {
+                $db->delete_query('themestylesheets', "name = 'postranking.css' AND tid = " . $tid);
+                update_theme_stylesheet_list($tid);
+                continue;
+            }
             $existing = $db->fetch_array($db->simple_select(
                 'themestylesheets',
                 'sid',

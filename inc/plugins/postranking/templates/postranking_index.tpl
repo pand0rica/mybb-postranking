@@ -1,3 +1,3 @@
-<div class="postranking_index">
+<div class="postranking_index h4w-grid">
 {$boxes}
 </div>

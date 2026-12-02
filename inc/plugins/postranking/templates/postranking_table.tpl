@@ -1,3 +1,4 @@
+<div class="h4w-table-scroll">
 <table border="0" cellspacing="{$theme['borderwidth']}" cellpadding="{$theme['tablespace']}" class="tborder postranking_table">
 <tr>
 <td class="tcat" width="1%" align="center"><strong>{$lang->postranking_col_rank}</strong></td>
@@ -8,3 +9,4 @@
 </tr>
 {$rows}
 </table>
+</div>

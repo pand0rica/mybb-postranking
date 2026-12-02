@@ -15,7 +15,7 @@
 <td class="trow1">
 {$ranking_description}
 <div class="smalltext postranking_period_label"><strong>{$lang->postranking_period}:</strong> {$period_label}</div>
-<div class="smalltext postranking_muted">{$count_note}</div>
+<div class="smalltext h4w-muted">{$count_note}</div>
 {$postranking_period_select}
 </td>
 </tr>

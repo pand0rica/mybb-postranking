@@ -1,12 +1,13 @@
-/* Posting Ranking - generic stylesheet (variables are defined here, no theme dependency) */
+/* Posting Ranking - stylesheet (Style-Kit tokens with fallbacks) */
 .postranking,
 .postranking_index {
-	--postranking-muted: #777;
-	--postranking-border: #ccc;
-	--postranking-tab-bg: #f5f5f5;
-	--postranking-tab-active-bg: #0f5f8e;
-	--postranking-tab-active-color: #fff;
-	--postranking-gap: 6px;
+	--postranking-muted: var(--h4w-text-muted, #777);
+	--postranking-border: var(--h4w-border, #ccc);
+	--postranking-tab-bg: var(--h4w-surface-2, #f5f5f5);
+	--postranking-tab-active-bg: var(--h4w-highlight-1, #0f5f8e);
+	--postranking-tab-active-color: var(--h4w-text-on-accent, #fff);
+	--postranking-gap: var(--h4w-space-2, 6px);
+	--postranking-radius: var(--h4w-radius, 3px);
 }
 
 .postranking_nav {
@@ -16,7 +17,7 @@
 .postranking_tabs {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px;
+	gap: var(--h4w-space-1, 4px);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -24,9 +25,9 @@
 
 .postranking_tab a {
 	display: block;
-	padding: 4px 10px;
+	padding: var(--h4w-space-1, 4px) var(--h4w-space-3, 10px);
 	border: 1px solid var(--postranking-border);
-	border-radius: 3px;
+	border-radius: var(--postranking-radius);
 	background: var(--postranking-tab-bg);
 	text-decoration: none;
 }
@@ -57,9 +58,32 @@
 	white-space: nowrap;
 }
 
+.postranking_index {
+	margin-bottom: var(--h4w-space-4, 20px);
+}
+
+.postranking_index_table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.postranking_index_table td {
+	padding: var(--h4w-space-1, 4px) 0;
+	border-bottom: 1px solid var(--postranking-border);
+}
+
+.postranking_index_rank {
+	width: 2em;
+	color: var(--postranking-muted);
+}
+
+.postranking_index_chars {
+	text-align: right;
+	white-space: nowrap;
+}
+
 @media (max-width: 768px) {
-	.postranking_table td,
-	.postranking_index_box td {
+	.postranking_table td {
 		padding: 4px 6px;
 	}
 }

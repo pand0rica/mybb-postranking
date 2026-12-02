@@ -185,8 +185,8 @@ function postranking_render_rows(array $rows): string
         if (!empty($row['charas']) && is_array($row['charas'])) {
             $items = [];
             foreach ($row['charas'] as $chara) {
-                $items[] = postranking_get_user_link($chara) . ' <span class="postranking_muted">('
-                    . my_number_format((int)$chara['chars']) . ')</span>';
+                $items[] = postranking_get_user_link($chara) . ' <span class="h4w-badge h4w-badge--muted">'
+                    . my_number_format((int)$chara['chars']) . '</span>';
             }
             $charas_list = implode(', ', $items);
             eval('$charas = "' . $templates->get('postranking_row_charas') . '";');

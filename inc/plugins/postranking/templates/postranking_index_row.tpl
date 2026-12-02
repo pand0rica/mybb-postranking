@@ -1,5 +1,5 @@
 <tr>
-<td class="{$trow}" width="1%" align="center">{$rank}</td>
-<td class="{$trow}">{$name}</td>
-<td class="{$trow}" align="right">{$chars}</td>
+<td class="postranking_index_rank">{$rank}</td>
+<td>{$name}</td>
+<td class="postranking_index_chars">{$chars}</td>
 </tr>
