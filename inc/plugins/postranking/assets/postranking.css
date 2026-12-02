@@ -278,13 +278,15 @@
 
 /* Figures side by side: big number, small uppercase label below */
 .postranking_stats_tiles {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(9em, 1fr));
-	gap: var(--h4w-space-3, 18px);
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-around;
+	gap: 10px var(--h4w-space-3, 18px);
 	margin: 0 0 12px;
 }
 
 .postranking_stats_tile {
+	flex: 1 1 auto;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -294,7 +296,7 @@
 }
 
 .postranking_stats_tile .postranking_stats_num {
-	font-size: 2.3em;
+	font-size: 2.1em;
 	font-weight: normal;
 	line-height: 1.15;
 }
@@ -374,8 +376,11 @@
 	}
 
 	.postranking_stats_tiles {
-		grid-template-columns: repeat(2, 1fr);
-		gap: 8px;
+		gap: 6px 10px;
+	}
+
+	.postranking_stats_tile {
+		flex-basis: 40%;
 	}
 
 	.postranking_stats_tile .postranking_stats_num {
