@@ -170,6 +170,10 @@ function postranking_get_user_link(array $user): string
 {
     global $templates, $lang;
 
+    if (!empty($user['unknown'])) {
+        // Unknown person: no badge here, its deleted characters carry it in the list below.
+        return '<span class="postranking_name_deleted">' . htmlspecialchars_uni((string)$user['username']) . '</span>';
+    }
     if (!empty($user['deleted'])) {
         $deleted_name = htmlspecialchars_uni((string)$user['username']);
         $badge = '';

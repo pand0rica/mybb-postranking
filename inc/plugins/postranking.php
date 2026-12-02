@@ -129,6 +129,7 @@ function postranking_migrate(): void
             ADD COLUMN `include_deleted` TINYINT(1) NOT NULL DEFAULT 1 AFTER `count_whitespace`');
     }
     postranking_create_deleted_table();
+    postranking_migrate_deleted_player_name();
 
     // Word count for the overall statistics. NULL = not counted yet; filled step by step by the
     // statistics and completely by the ACP cache rebuild.
@@ -233,6 +234,14 @@ function postranking_install_settings(): void
             'optionscode' => 'text',
             'value'       => '',
             'disporder'   => 6,
+        ],
+        [
+            'name'        => 'postranking_player_field',
+            'title'       => 'Profile field for the player name',
+            'description' => 'ID of the profile field that holds the name of the person behind the accounts (e.g. 5 for fid5). When an account is deleted, the player name of its main account is stored, so rankings per person can still name the person once every account is gone. 0 turns this off.',
+            'optionscode' => 'numeric',
+            'value'       => '0',
+            'disporder'   => 7,
         ],
     ];
 

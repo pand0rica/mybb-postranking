@@ -67,6 +67,7 @@ function postranking_create_deleted_table(): void
         `username`         VARCHAR(120) NOT NULL DEFAULT '',
         `old_uid`          INT(11) NOT NULL DEFAULT 0,
         `main_uid`         INT(11) NOT NULL DEFAULT 0,
+        `player_name`      VARCHAR(120) NOT NULL DEFAULT '',
         `usergroup`        INT(11) NOT NULL DEFAULT 0,
         `additionalgroups` VARCHAR(255) NOT NULL DEFAULT '',
         `deleted_at`       INT(11) NOT NULL DEFAULT 0,
@@ -96,6 +97,90 @@ function postranking_has_deleted_table(): bool
 }
 
 /**
+ * Adds the player_name column to existing installations (activate() migration).
+ */
+function postranking_migrate_deleted_player_name(): void
+{
+    global $db;
+
+    if ($db->table_exists('postranking_deleted') && !$db->field_exists('player_name', 'postranking_deleted')) {
+        $db->write_query("ALTER TABLE `" . TABLE_PREFIX . "postranking_deleted`
+            ADD COLUMN `player_name` VARCHAR(120) NOT NULL DEFAULT '' AFTER `main_uid`");
+    }
+}
+
+/**
+ * Whether postranking_deleted has the player_name column (cached per request; files may be
+ * updated before the plugin is reactivated).
+ *
+ * @return bool
+ */
+function postranking_has_player_name_column(): bool
+{
+    global $db;
+    static $has = null;
+
+    if ($has === null) {
+        $has = postranking_has_deleted_table() && (bool)$db->field_exists('player_name', 'postranking_deleted');
+    }
+
+    return $has;
+}
+
+/**
+ * Profile field that holds the player name (setting postranking_player_field).
+ *
+ * @return int Field ID (fid), 0 if the setting is off or the field does not exist.
+ */
+function postranking_player_field(): int
+{
+    global $db, $mybb;
+    static $fid = null;
+
+    if ($fid === null) {
+        $fid = (int)($mybb->settings['postranking_player_field'] ?? 0);
+        if ($fid > 0 && !$db->field_exists('fid' . $fid, 'userfields')) {
+            $fid = 0;
+        }
+    }
+
+    return $fid;
+}
+
+/**
+ * Player names from the profile field of the given accounts.
+ *
+ * @param array $uids User IDs.
+ * @return array uid => player name (only non-empty values)
+ */
+function postranking_get_player_names(array $uids): array
+{
+    global $db;
+
+    $names = [];
+    $fid = postranking_player_field();
+    $clean = [];
+    foreach ($uids as $uid) {
+        if ((int)$uid > 0) {
+            $clean[(int)$uid] = (int)$uid;
+        }
+    }
+    if ($fid === 0 || empty($clean)) {
+        return $names;
+    }
+
+    $query = $db->simple_select('userfields', 'ufid, fid' . $fid . ' AS player', 'ufid IN (' . implode(',', $clean) . ')');
+    while ($row = $db->fetch_array($query)) {
+        $name = trim((string)$row['player']);
+        if ($name !== '') {
+            $names[(int)$row['ufid']] = my_substr($name, 0, 120);
+        }
+    }
+
+    return $names;
+}
+
+/**
  * @param array $row Raw row.
  * @return array Typed row.
  */
@@ -106,6 +191,7 @@ function postranking_normalize_deleted(array $row): array
         'username'         => (string)($row['username'] ?? ''),
         'old_uid'          => (int)($row['old_uid'] ?? 0),
         'main_uid'         => (int)($row['main_uid'] ?? 0),
+        'player_name'      => trim((string)($row['player_name'] ?? '')),
         'usergroup'        => (int)($row['usergroup'] ?? 0),
         'additionalgroups' => (string)($row['additionalgroups'] ?? ''),
         'deleted_at'       => (int)($row['deleted_at'] ?? 0),
@@ -191,6 +277,9 @@ function postranking_db_save_deleted(array $data, int $id = 0): int
         'deleted_at'       => max(0, $entry['deleted_at']),
         'source'           => $db->escape_string($entry['source']),
     ];
+    if (postranking_has_player_name_column()) {
+        $row['player_name'] = $db->escape_string(my_substr($entry['player_name'], 0, 120));
+    }
 
     if ($id > 0) {
         $db->update_query('postranking_deleted', $row, 'id = ' . (int)$id);
@@ -216,7 +305,12 @@ function postranking_db_delete_deleted(int $id): void
 /**
  * Remembers accounts that are about to be deleted and have at least one post
  * (hook datahandler_user_delete_start). Existing entries with the same name are updated;
- * a known owner is kept when the account had no as_uid.
+ * a known owner and player name are kept when the account does not provide new ones.
+ *
+ * The player name comes from the profile field set in postranking_player_field, read from the
+ * main account (as_uid) or, without one, from the account itself. When a main account is deleted,
+ * entries of its earlier deleted characters without a player name get its player name, so the
+ * person can still be named once the main account is gone.
  *
  * @param array $uids User IDs about to be deleted.
  * @return int Number of captured accounts.
@@ -246,25 +340,58 @@ function postranking_capture_deleted_users(array $uids): int
          WHERE u.uid IN (' . implode(',', $clean) . ')
            AND EXISTS (SELECT 1 FROM ' . TABLE_PREFIX . 'posts p WHERE p.uid = u.uid)'
     );
+    $users = [];
+    $player_uids = $clean;
+    while ($user = $db->fetch_array($query)) {
+        $users[] = $user;
+        if ((int)($user['as_uid'] ?? 0) > 0) {
+            $player_uids[(int)$user['as_uid']] = (int)$user['as_uid'];
+        }
+    }
+    // Read before anything is deleted: main accounts of the same batch still exist here.
+    $player_names = postranking_get_player_names($player_uids);
 
     $count = 0;
-    while ($user = $db->fetch_array($query)) {
+    foreach ($users as $user) {
+        $uid = (int)$user['uid'];
         $main_uid = (int)($user['as_uid'] ?? 0);
+        // Main account first, the account's own field as fallback.
+        $player_name = $player_names[$main_uid] ?? ($player_names[$uid] ?? '');
         $existing = postranking_db_get_deleted_by_name((string)$user['username']);
-        if ($existing !== null && $main_uid === 0) {
-            $main_uid = $existing['main_uid'];
+        if ($existing !== null) {
+            if ($main_uid === 0) {
+                $main_uid = $existing['main_uid'];
+            }
+            if ($player_name === '') {
+                $player_name = $existing['player_name'];
+            }
         }
 
         postranking_db_save_deleted([
             'username'         => (string)$user['username'],
-            'old_uid'          => (int)$user['uid'],
+            'old_uid'          => $uid,
             'main_uid'         => $main_uid,
+            'player_name'      => $player_name,
             'usergroup'        => (int)$user['usergroup'],
             'additionalgroups' => (string)$user['additionalgroups'],
             'deleted_at'       => TIME_NOW,
             'source'           => 'auto',
         ], $existing !== null ? $existing['id'] : 0);
         ++$count;
+    }
+
+    // Earlier deleted characters of main accounts deleted now keep the person's name.
+    if (postranking_has_player_name_column()) {
+        foreach ($clean as $uid) {
+            if (!isset($player_names[$uid])) {
+                continue;
+            }
+            $db->update_query(
+                'postranking_deleted',
+                ['player_name' => $db->escape_string($player_names[$uid])],
+                'main_uid = ' . $uid . " AND player_name = ''"
+            );
+        }
     }
 
     return $count;
