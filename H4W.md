@@ -13,6 +13,8 @@ other way round.
 | `inc/plugins/postranking/templates/postranking_index_row.tpl` | Plain cells inside the card (no `trow` classes). | `postranking_index_row` |
 | `inc/plugins/postranking/templates/postranking_table.tpl` | Ranking table wrapped in `.h4w-table-scroll`. | `postranking_table` |
 | `inc/plugins/postranking/templates/postranking_deleted_badge.tpl` | Badge for deleted characters as `.h4w-badge.h4w-badge--muted`. | `postranking_deleted_badge` |
+| `inc/plugins/postranking/templates/postranking_overview.tpl` | Card container of the start page becomes `.h4w-grid` (main uses its own CSS grid `.postranking_cards`, which is not needed here). | `postranking_overview` |
+| `inc/plugins/postranking/templates/postranking_overview_card.tpl` | Start page card as `.h4w-card` with `__title` and `__meta` (period); counting note uses `.h4w-muted`. | `postranking_overview_card` |
 | `inc/plugins/postranking/templates/postranking_empty.tpl` | Empty state uses `.h4w-muted`. | `postranking_empty` |
 | `inc/plugins/postranking/templates/postranking_page.tpl` | Counting note uses `.h4w-muted`. | `postranking_page` |
 

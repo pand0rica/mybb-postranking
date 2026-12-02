@@ -246,6 +246,30 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* Start page: explanation + one Style-Kit card per ranking (.h4w-grid / .h4w-card) */
+.postranking_intro .trow1 {
+	line-height: 1.55;
+}
+
+.postranking_card_facts {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 2px var(--h4w-space-3, 10px);
+	margin: var(--postranking-gap) 0;
+}
+
+.postranking_card_facts dt {
+	font-weight: bold;
+}
+
+.postranking_card_facts dd {
+	margin: 0;
+}
+
+.postranking_card_link {
+	margin-top: var(--postranking-gap);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.postranking_charas_toggle::before {
 		transition: none;
