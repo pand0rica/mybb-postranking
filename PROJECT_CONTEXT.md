@@ -21,6 +21,7 @@ RPG-Foren wollen sichtbar machen, wer wie viel im Inplay schreibt. Die Forenleit
   inc/plugins/postranking/core/period.php           # Zeitraum-Grenzen (Board-Zeitzone), Archiv-Optionen
   inc/plugins/postranking/core/ranking.php          # Ranglisten-CRUD, Sichtbarkeit, Aggregation, Platzierung
   inc/plugins/postranking/core/hooks.php            # Hook-Handler (Post-Hooks, Header-Link, Index-Widget, ACP-Menü)
+  inc/plugins/postranking/core/deleted.php          # Gelöschte Charas: Tabelle, CRUD, Erfassung beim Löschen, ungemappte Namen
   inc/plugins/postranking/templates/*.tpl           # Frontend-Templates
   inc/plugins/postranking/assets/postranking.css    # Stylesheet
   admin/modules/tools/postranking.php               # ACP-Modul
@@ -35,8 +36,9 @@ RPG-Foren wollen sichtbar machen, wer wie viel im Inplay schreibt. Die Forenleit
 ## Datenbank-Tabellen
 | Tabelle (`TABLE_PREFIX .`) | Zweck | Wichtige Spalten |
 |---|---|---|
-| `postranking_rankings` | Eine Zeile je Rangliste (Konfiguration) | `id` INT AI PK · `title` VARCHAR(255) · `description` TEXT · `mode` VARCHAR(10) `chara`/`player` · `period_type` VARCHAR(10) `year`/`month`/`custom`/`all` · `period_start` INT, `period_end` INT (Unix-Time, nur `custom`; `period_end` = Ende des Tages inkl.) · `forums` TEXT (CSV fids) · `groups` TEXT (CSV gids, `-1` = alle) · `exclude_uids` TEXT (CSV uids) · `count_markup` TINYINT(1) DEFAULT 0 · `count_whitespace` TINYINT(1) DEFAULT 1 · `view_groups` TEXT (CSV gids, `-1` = alle inkl. Gäste) · `index_limit` INT DEFAULT 0 (0 = kein Index-Widget) · `active` TINYINT(1) DEFAULT 1 · `disporder` INT DEFAULT 0 |
+| `postranking_rankings` | Eine Zeile je Rangliste (Konfiguration) | `id` INT AI PK · `title` VARCHAR(255) · `description` TEXT · `mode` VARCHAR(10) `chara`/`player` · `period_type` VARCHAR(10) `year`/`month`/`custom`/`all` · `period_start` INT, `period_end` INT (Unix-Time, nur `custom`; `period_end` = Ende des Tages inkl.) · `forums` TEXT (CSV fids) · `groups` TEXT (CSV gids, `-1` = alle) · `exclude_uids` TEXT (CSV uids) · `count_markup` TINYINT(1) DEFAULT 0 · `count_whitespace` TINYINT(1) DEFAULT 1 · `view_groups` TEXT (CSV gids, `-1` = alle inkl. Gäste) · `index_limit` INT DEFAULT 0 (0 = kein Index-Widget) · `active` TINYINT(1) DEFAULT 1 · `disporder` INT DEFAULT 0 · `include_deleted` TINYINT(1) DEFAULT 1 (gelöschte Charas mitzählen) |
 | `postranking_chars` | Zeichen-Cache **je Beitrag** | `pid` INT PK (kein AI) · `msg_len` INT (`CHAR_LENGTH(p.message)` laut MySQL zum Berechnungszeitpunkt) · `chars_markup_ws` · `chars_markup_nows` · `chars_plain_ws` · `chars_plain_nows` (alle INT UNSIGNED DEFAULT 0) |
+| `postranking_deleted` | Gelöschte Charas: Name → Hauptaccount | `id` INT AI PK · `username` VARCHAR(120) UNIQUE (Name wie in `posts.username`) · `old_uid` INT (ehemalige uid, 0 = unbekannt) · `main_uid` INT (Hauptaccount, 0 = eigene Person) · `usergroup` INT, `additionalgroups` VARCHAR(255) (Gruppen beim Löschen; `usergroup` = 0 bei Handeinträgen) · `deleted_at` INT · `source` VARCHAR(10) `auto`/`manual`. Angelegt mit `$db->build_create_table_collation()`, damit der JOIN auf `posts.username` dieselbe Kollation hat. |
 
 Schema-Konventionen: `conventions.md` §4 (InnoDB, utf8, `TABLE_PREFIX`).
 
@@ -55,6 +57,13 @@ Ein Beitrag zählt für eine Rangliste, wenn **alle** Bedingungen gelten:
 - schreibender Account hat Haupt- **oder** Zusatzgruppe in `groups` (oder `groups` = `-1`) – maßgeblich ist der **aktuelle** Gruppenstand, nicht der zum Postzeitpunkt,
 - schreibender Account steht nicht in `exclude_uids`.
 
+### Gelöschte Charas
+MyBB setzt beim Löschen eines Accounts ohne Inhalts-Löschung `posts.uid = 0` und lässt `posts.username` stehen (`UserDataHandler::delete_user()`). Ist `include_deleted` an, zählen zusätzlich Beiträge mit `p.uid = 0`, deren `p.username` in `postranking_deleted` steht (gleiche Foren-, Sichtbarkeits- und Zeitraumbedingungen):
+- **Automatische Erfassung:** Hook `datahandler_user_delete_start` (dort ist `$handler->delete_uids` noch ein Array, die Accounts existieren noch). Erfasst werden nur Accounts mit mindestens einem Beitrag: Name, uid, Gruppen, `as_uid` als `main_uid` (`source = auto`). Gibt es den Namen schon, wird der Eintrag aktualisiert; ein bekannter Hauptaccount bleibt erhalten, wenn `as_uid` 0 ist.
+- **Handeinträge im ACP** (`source = manual`) für Löschungen vor der Installation; sie tragen keine Gruppen und zählen deshalb **immer**.
+- **Gruppenfilter:** automatisch erfasste Einträge mit den **gespeicherten** Gruppen (`d.usergroup` / `d.additionalgroups`), Handeinträge (`d.usergroup = 0`) immer. **Ausschlussliste** greift über `d.old_uid`.
+- **Modus `player`:** Gruppierung unter `main_uid`; ohne Hauptaccount steht der gelöschte Chara als eigene Zeile. **Modus `chara`:** eigene Zeile mit dem gespeicherten Namen (ohne Profillink) und Badge „gelöscht“.
+
 Zeichenvarianten (`postranking_count_chars(string $message): array`):
 | Spalte | Markup | Leerzeichen |
 |---|---|---|
@@ -70,7 +79,7 @@ Zeichenvarianten (`postranking_count_chars(string $message): array`):
 
 ### Modus `chara` / `player`
 - `chara`: Gruppierung nach `p.uid`.
-- `player`: Gruppierung nach Hauptaccount = `u.as_uid > 0 ? u.as_uid : u.uid` (EnhancedAccountSwitcher). Angezeigt werden Name/Link des Hauptaccounts (`build_profile_link(format_name(…))`), darunter die beitragenden Charas (nach Zeichen absteigend, mit Zeichenzahl). Gruppen-/Ausschlussfilter gelten für die **schreibenden** Accounts, nicht für den Hauptaccount.
+- `player`: Gruppierung nach Hauptaccount = `u.as_uid > 0 ? u.as_uid : u.uid` (EnhancedAccountSwitcher). Angezeigt werden Name/Link des Hauptaccounts (`build_profile_link(format_name(…))`), darunter die beitragenden Charas (nach Zeichen absteigend). Darstellung (`postranking_render_charas()`): ein einziger Chara, der nicht der Hauptaccount ist → Zeile „geschrieben als …“; ab zwei Charas ein aufklappbares `<details>` (ohne JS) mit gestapeltem Anteilsbalken (Segmentbreite per Inline-Custom-Property `--postranking-share`, gelöschte Charas schraffiert) und Liste aus Punkt · Name · Zeichen · Anteil · Beiträge. Gruppen-/Ausschlussfilter gelten für die **schreibenden** Accounts, nicht für den Hauptaccount.
 - Fehlt die Spalte `users.as_uid` (`$db->field_exists('as_uid', 'users')`), verhält sich `player` wie `chara`; das ACP-Formular zeigt dazu einen Hinweis.
 
 ### Platzierung & Spalten
@@ -105,6 +114,7 @@ Alle übrigen Optionen sind **pro Rangliste** in `postranking_rankings` gespeich
 | `datahandler_post_update_end` | `postranking_handle_post_update` | Cache nach Bearbeitung (`$handler->data['pid']`) |
 | `class_moderation_merge_posts` | `postranking_handle_merge_posts` | `$arguments['pids']` neu berechnen (Ziel-Post hat neuen Text, andere sind gelöscht) |
 | `class_moderation_delete_post` | `postranking_handle_delete_post` | Cache-Zeile der `pid` löschen (optional, Aufräumen) |
+| `datahandler_user_delete_start` | `postranking_handle_user_delete` | Zu löschende Accounts mit Beiträgen in `postranking_deleted` erfassen (global registriert, läuft auch im ACP) |
 | `global_intermediate` | `postranking_handle_header` | `{$postranking_link}` bereitstellen, nur wenn Plugin aktiv und mind. eine Rangliste sichtbar |
 | `index_end` | `postranking_handle_index` | `{$postranking_index}` füllen: je aktive, sichtbare Rangliste mit `index_limit > 0` eine Box mit Top X (Standardzeitraum) |
 | `admin_tools_menu` | `postranking_admin_menu` | Menüeintrag unter Tools & Wartung |
@@ -126,7 +136,7 @@ Template-Injection: `{$postranking_index}` wird in `activate()` per `find_replac
 - Nur lesend – kein POST, kein Schreibzugriff (außer Selbstheilung des Caches).
 
 ## Templates (`inc/plugins/postranking/templates/`)
-`postranking_page`, `postranking_nav`, `postranking_nav_item`, `postranking_period_select`, `postranking_table`, `postranking_row`, `postranking_row_charas`, `postranking_empty`, `postranking_header_link`, `postranking_index`, `postranking_index_box`, `postranking_index_row`.
+`postranking_page`, `postranking_nav`, `postranking_nav_item`, `postranking_period_select`, `postranking_table`, `postranking_row`, `postranking_row_charas`, `postranking_row_alias`, `postranking_bar_segment`, `postranking_chara_item`, `postranking_deleted_badge`, `postranking_empty`, `postranking_header_link`, `postranking_index`, `postranking_index_box`, `postranking_index_row`.
 
 ## ACP-Modul (Tools & Wartung → Posting Ranking)
 Tabs über `postranking_acp_nav_tabs(string $active): void` mit `$page->output_nav_tabs()`, jede `description` nicht leer:
@@ -140,9 +150,11 @@ Tabs über `postranking_acp_nav_tabs(string $active): void` mit `$page->output_n
    - Ausgeschlossene Accounts (Textarea, Usernamen kommagetrennt → beim Speichern in uids aufgelöst; unbekannte Namen → Fehlermeldung mit den Namen; beim Bearbeiten werden uids wieder als Namen angezeigt)
    - HTML/MyCode mitzählen (`generate_yes_no_radio`), Leerzeichen mitzählen (`generate_yes_no_radio`)
    - Sichtbar für (`generate_group_select` multiple + „alle“ → `-1`)
+   - Gelöschte Charas einbeziehen (`generate_yes_no_radio`, Default Ja)
    - Index-Widget Top X (`generate_numeric_field`, 0 = aus), aktiv (yes/no), Sortierung (numeric)
    - Speichern nur bei `$mybb->request_method === 'post'`; Validierungsfehler über `$page->output_inline_error()`; Erfolg `flash_message()` + `admin_redirect()`; `log_admin_action()`.
-3. **Neu aufbauen** (`rebuild`): Erklärung + Formular „Zeichen-Cache neu aufbauen“ (POST). Batchweise (z. B. 500 Posts je Durchlauf nach `pid` aufsteigend, `start`-Parameter), danach Auto-Weiter-Formular (POST, mit Fortschritt) bis fertig; im ersten Batch `TRUNCATE`, im letzten verwaiste Zeilen löschen. Erfolg per `flash_message()`.
+3. **Gelöschte Charas** (`deleted`): `Table` der Einträge (Name, Hauptaccount, Beiträge, Herkunft auto/von Hand mit Datum, PopupMenu Bearbeiten/Entfernen – Entfernen per GET → `output_confirm_action()`, schreibend erst beim POST) und darunter eine `Table` der **ungemappten Namen** (`p.uid = 0` ohne Eintrag, nur in Foren aller Ranglisten, meiste Beiträge zuerst) mit Link „Zuordnen“ → `deleted_add&username=…`. Kontext-Tabs `deleted_add` / `deleted_edit`: Name (Pflicht, ≤ 120, eindeutig) und Hauptaccount als Username (leer = eigene Person, unbekannter Name → Fehler). Speichern nur per POST + `log_admin_action()`. Fehlt die Tabelle (Dateien aktualisiert, Plugin noch nicht neu aktiviert) → Hinweis statt Fehler.
+4. **Neu aufbauen** (`rebuild`): Erklärung + Formular „Zeichen-Cache neu aufbauen“ (POST). Batchweise (z. B. 500 Posts je Durchlauf nach `pid` aufsteigend, `start`-Parameter), danach Auto-Weiter-Formular (POST, mit Fortschritt) bis fertig; im ersten Batch `TRUNCATE`, im letzten verwaiste Zeilen löschen. Erfolg per `flash_message()`.
 Einstellungen (enabled, perpage) liegen in ACP → Konfiguration → Einstellungen → Posting Ranking.
 
 ## Eigene Hooks / API
@@ -169,4 +181,6 @@ Keine Pflicht-Abhängigkeiten. **Optional:** EnhancedAccountSwitcher (Spalte `us
 - **Keine** automatische Unterforen-Vererbung – nur exakt gewählte Foren zählen.
 - Gruppenfilter beachtet Haupt- **und** Zusatzgruppen, aktueller Stand.
 - Settings in `install()`/`uninstall()`, Templates/Stylesheet/Index-Injection in `activate()`/`deactivate()`.
+- Schema-Ergänzungen (`include_deleted`, `postranking_deleted`) laufen über `postranking_migrate()` am Anfang von `activate()` mit `field_exists`/`table_exists`-Guards – bestehende Installationen brauchen nur Deaktivieren/Aktivieren.
+- Gelöschte Charas werden über `posts.username` gemappt; die Erfassung **muss** in `datahandler_user_delete_start` laufen (danach sind die Accounts weg).
 - `h4w`-Spezifisches (`--h4w-*`, `.h4w-*`-Klassen) nie auf `main`.

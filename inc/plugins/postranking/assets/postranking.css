@@ -6,6 +6,8 @@
 	--postranking-tab-bg: var(--h4w-surface-2, #f5f5f5);
 	--postranking-tab-active-bg: var(--h4w-highlight-1, #0f5f8e);
 	--postranking-tab-active-color: var(--h4w-text-on-accent, #fff);
+	--postranking-accent: var(--h4w-highlight-1, #0f5f8e);
+	--postranking-track: var(--h4w-border-light, #e3e7ea);
 	--postranking-gap: var(--h4w-space-2, 6px);
 	--postranking-radius: var(--h4w-radius, 3px);
 }
@@ -42,10 +44,6 @@
 	color: var(--postranking-muted);
 }
 
-.postranking_charas {
-	margin-top: 2px;
-}
-
 .postranking_period_form {
 	margin: var(--postranking-gap) 0 0;
 }
@@ -58,6 +56,171 @@
 	white-space: nowrap;
 }
 
+.postranking_num {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Deleted characters: plain name (no profile) plus a Style-Kit badge */
+.postranking_name_deleted {
+	color: var(--postranking-muted);
+}
+
+.postranking_badge {
+	margin-left: var(--h4w-space-1, 4px);
+	vertical-align: 1px;
+}
+
+/* Person with one character: "written as ..." */
+.postranking_alias {
+	margin-top: 2px;
+	color: var(--postranking-muted);
+}
+
+/* Person with several characters: share bar + collapsible list */
+.postranking_charas {
+	margin-top: var(--postranking-gap);
+}
+
+.postranking_charas > summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--h4w-space-1, 4px) var(--h4w-space-3, 10px);
+	width: fit-content;
+	max-width: 100%;
+	border-radius: var(--postranking-radius);
+	color: var(--postranking-muted);
+	font-size: 0.85em;
+	list-style: none;
+	cursor: pointer;
+}
+
+.postranking_charas > summary::-webkit-details-marker {
+	display: none;
+}
+
+.postranking_charas > summary:hover .postranking_charas_toggle {
+	color: var(--postranking-accent);
+}
+
+.postranking_charas > summary:focus-visible {
+	outline: 2px solid var(--postranking-accent);
+	outline-offset: 3px;
+}
+
+.postranking_charas_toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--postranking-gap);
+}
+
+.postranking_charas_toggle::before {
+	content: "";
+	border-top: 4px solid transparent;
+	border-bottom: 4px solid transparent;
+	border-left: 5px solid currentColor;
+	transition: transform 0.15s ease;
+}
+
+.postranking_charas[open] .postranking_charas_toggle::before {
+	transform: rotate(90deg);
+}
+
+.postranking_bar {
+	display: flex;
+	gap: 2px;
+	width: 220px;
+	max-width: 100%;
+	height: 6px;
+	overflow: hidden;
+	border-radius: var(--h4w-radius-pill, 3px);
+	background: var(--postranking-track);
+}
+
+.postranking_bar_segment {
+	flex: var(--postranking-share, 1) 1 0;
+	min-width: 3px;
+	background: var(--postranking-accent);
+}
+
+.postranking_bar_segment_deleted {
+	background: repeating-linear-gradient(135deg, var(--postranking-accent) 0 2px, transparent 2px 4px);
+}
+
+.postranking_chara_list {
+	max-width: 34em;
+	margin: var(--h4w-space-2, 8px) 0 2px;
+	padding: 0;
+	font-size: 0.9em;
+	list-style: none;
+}
+
+.postranking_chara {
+	display: grid;
+	grid-template-columns: 8px minmax(0, 1fr) 8em 3.5em 7em;
+	align-items: center;
+	column-gap: var(--h4w-space-3, 10px);
+	padding: 3px 0;
+	border-top: 1px solid var(--postranking-track);
+}
+
+.postranking_chara:first-child {
+	border-top: 0;
+}
+
+.postranking_chara_dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--postranking-accent);
+}
+
+.postranking_chara_deleted .postranking_chara_dot {
+	background: transparent;
+	box-shadow: inset 0 0 0 2px var(--postranking-accent);
+}
+
+.postranking_chara_name {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.postranking_chara_chars,
+.postranking_chara_share,
+.postranking_chara_posts {
+	text-align: right;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.postranking_chara_share,
+.postranking_chara_posts {
+	color: var(--postranking-muted);
+}
+
+/* Shades: the strongest character is the most saturated, dot and segment always match */
+.postranking_bar_segment:nth-child(5n+2),
+.postranking_chara:nth-child(5n+2) .postranking_chara_dot {
+	opacity: 0.72;
+}
+
+.postranking_bar_segment:nth-child(5n+3),
+.postranking_chara:nth-child(5n+3) .postranking_chara_dot {
+	opacity: 0.52;
+}
+
+.postranking_bar_segment:nth-child(5n+4),
+.postranking_chara:nth-child(5n+4) .postranking_chara_dot {
+	opacity: 0.36;
+}
+
+.postranking_bar_segment:nth-child(5n+5),
+.postranking_chara:nth-child(5n+5) .postranking_chara_dot {
+	opacity: 0.24;
+}
+
+/* Index widget (Style-Kit card) */
 .postranking_index {
 	margin-bottom: var(--h4w-space-4, 20px);
 }
@@ -80,6 +243,13 @@
 .postranking_index_chars {
 	text-align: right;
 	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.postranking_charas_toggle::before {
+		transition: none;
+	}
 }
 
 @media (max-width: 768px) {
@@ -95,5 +265,26 @@
 
 	.postranking_period_form select {
 		max-width: 100%;
+	}
+
+	.postranking_chara {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: 8px;
+	}
+
+	.postranking_chara_name {
+		flex: 1 1 calc(100% - 18px);
+	}
+
+	.postranking_chara_chars {
+		margin-left: 16px;
+	}
+
+	.postranking_chara_chars,
+	.postranking_chara_share,
+	.postranking_chara_posts {
+		text-align: left;
 	}
 }
