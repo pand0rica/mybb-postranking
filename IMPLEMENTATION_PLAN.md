@@ -203,7 +203,7 @@ Alle Kit-Pfade relativ zu `<Dev-Kit>`.
 ## Schritt 16 – Gesamtstatistik auf der Startseite
 - [x] **Ziel:** Beiträge, Zeichen und Wörter aller sichtbaren Beiträge in den Statistik-Foren seit Forenbeginn als Satz
       („Was wir gemeinsam geschrieben haben“), Cache-Spalte `words` (Migration, NULL = ungezählt), begrenztes Nachzählen,
-      Datacache 10 min, Settings `postranking_stats` / `postranking_stats_forums`.
+      Datacache 10 min, Settings `postranking_stats` / `postranking_stats_forums` / `postranking_stats_since` (fester Forenbeginn, sonst erster Beitrag).
 - **Dateien:** `core/stats.php`, `core/counter.php` (`postranking_count_words()`), `inc/plugins/postranking.php`,
   `postranking.php`, Templates `postranking_stats`, `postranking_stats_number`, CSS, Sprachdateien
 - **Abnahme:** Selbsttest „overall statistics“ + Wortzählung; Testforum: Cache neu aufbauen, Zahlen plausibel, Seite < 1 s.

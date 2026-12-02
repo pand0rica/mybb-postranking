@@ -161,6 +161,37 @@ function postranking_get_total_stats(bool $fresh = false): array
 }
 
 /**
+ * Start date of the statistics: the fixed date from setting postranking_stats_since (YYYY-MM-DD,
+ * or YYYY-MM for month and year only) or, when empty or invalid, the date of the first counted post.
+ *
+ * @param int $first Timestamp of the first counted post.
+ * @return string Plain text (not escaped).
+ */
+function postranking_stats_since_label(int $first): string
+{
+    global $mybb, $lang;
+
+    $setting = trim((string)($mybb->settings['postranking_stats_since'] ?? ''));
+    if (preg_match('/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/', $setting, $m)) {
+        $year = (int)$m[1];
+        $month = (int)$m[2];
+        $day = isset($m[3]) ? (int)$m[3] : 1;
+        if ($year >= 1970 && checkdate($month, $day, $year)) {
+            if (!isset($m[3])) {
+                $key = 'month_' . $month;
+
+                return (isset($lang->$key) ? $lang->$key : (string)$month) . ' ' . $year;
+            }
+
+            // Noon UTC keeps the calendar day for every board/user timezone offset.
+            return my_date((string)$mybb->settings['dateformat'], gmmktime(12, 0, 0, $month, $day, $year));
+        }
+    }
+
+    return my_date((string)$mybb->settings['dateformat'], $first);
+}
+
+/**
  * Renders the statistics block of the start page ('' if disabled or nothing to show).
  *
  * @return string HTML
@@ -187,7 +218,7 @@ function postranking_render_stats(): string
 
     // One tile per figure, shown side by side (big number, small label below).
     $tiles = [
-        [htmlspecialchars_uni(my_date((string)$mybb->settings['dateformat'], $stats['first'])), $lang->postranking_stats_label_since],
+        [htmlspecialchars_uni(postranking_stats_since_label($stats['first'])), $lang->postranking_stats_label_since],
         [my_number_format($stats['writers']), $lang->postranking_stats_label_writers],
         [my_number_format($stats['posts']), $lang->postranking_stats_label_posts],
         [my_number_format($stats['chars']), $lang->postranking_stats_label_chars],

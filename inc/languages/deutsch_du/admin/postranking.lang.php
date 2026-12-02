@@ -19,6 +19,8 @@ $l['setting_postranking_stats'] = "Gesamtstatistik anzeigen";
 $l['setting_postranking_stats_desc'] = "Zeigt auf der Startseite, wie viele Beiträge, Zeichen und Wörter seit dem ersten Beitrag gemeinsam geschrieben wurden.";
 $l['setting_postranking_stats_forums'] = "Foren der Gesamtstatistik";
 $l['setting_postranking_stats_forums_desc'] = "Foren, deren Beiträge in die Gesamtstatistik einfließen. Wählst du keins aus, zählen die Foren aller aktiven Ranglisten.";
+$l['setting_postranking_stats_since'] = "Fester Forenbeginn";
+$l['setting_postranking_stats_since_desc'] = "Datum, das in der Gesamtstatistik unter „Gemeinsam seit“ steht, als JJJJ-MM-TT oder JJJJ-MM (zeigt nur Monat und Jahr). Leer lassen, um das Datum des ersten Beitrags in den Statistik-Foren zu verwenden.";
 
 // Admin-Log
 $l['admin_log_tools_postranking_add'] = "Rangliste \"{1}\" (#{2}) angelegt";

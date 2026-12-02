@@ -19,6 +19,8 @@ $l['setting_postranking_stats'] = "Show overall statistics";
 $l['setting_postranking_stats_desc'] = "Shows posts, characters and words written together since the first post on the start page.";
 $l['setting_postranking_stats_forums'] = "Forums of the overall statistics";
 $l['setting_postranking_stats_forums_desc'] = "Forums whose posts count for the overall statistics. Select none to use the forums of all active rankings.";
+$l['setting_postranking_stats_since'] = "Fixed forum start";
+$l['setting_postranking_stats_since_desc'] = "Date shown as \"Together since\" in the overall statistics, as YYYY-MM-DD or YYYY-MM (shows only month and year). Leave empty to use the date of the first post in the statistics forums.";
 
 // Admin log
 $l['admin_log_tools_postranking_add'] = "Created ranking \"{1}\" (#{2})";
