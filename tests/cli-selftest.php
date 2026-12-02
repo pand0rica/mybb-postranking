@@ -59,7 +59,7 @@ function check(string $name, $expected, $actual): void
  */
 function postranking_selftest_cleanup(): void
 {
-    global $db;
+    global $db, $cache;
 
     $tids = [];
     $query = $db->simple_select('threads', 'tid', "subject LIKE 'SELFTEST%'");
@@ -79,6 +79,11 @@ function postranking_selftest_cleanup(): void
         $db->delete_query('threads', 'tid IN (' . implode(',', $tids) . ')');
     }
     $db->delete_query('users', "username LIKE 'SELFTEST\\_%'");
+    if ($db->affected_rows() > 0 && is_object($cache)) {
+        // Fixture F sits in group 5 (awaiting activation). A deletion through UserDataHandler rebuilds
+        // this cache while F still exists, so rebuild it again once the fixtures are gone.
+        $cache->update_awaitingactivation();
+    }
     $db->delete_query('postranking_rankings', "title LIKE 'SELFTEST%'");
     if ($db->table_exists('postranking_deleted')) {
         $db->delete_query('postranking_deleted', "username LIKE 'SELFTEST\\_%'");
@@ -531,6 +536,7 @@ check('rebuild batch next > start', true, $state['next'] > $p_a1);
 postranking_selftest_cleanup();
 check('fixtures removed (users)', 0, (int)$db->fetch_field($db->simple_select('users', 'COUNT(*) AS n', "username LIKE 'SELFTEST\\_%'"), 'n'));
 check('fixtures removed (threads)', 0, (int)$db->fetch_field($db->simple_select('threads', 'COUNT(*) AS n', "subject LIKE 'SELFTEST%'"), 'n'));
+check('awaiting-activation cache matches group 5', (int)$db->fetch_field($db->simple_select('users', 'COUNT(*) AS n', 'usergroup = 5'), 'n'), (int)($cache->read('awaitingactivation')['users'] ?? 0));
 check('fixtures removed (rankings)', 0, (int)$db->fetch_field($db->simple_select('postranking_rankings', 'COUNT(*) AS n', "title LIKE 'SELFTEST%'"), 'n'));
 if ($db->table_exists('postranking_deleted')) {
     check('fixtures removed (deleted characters)', 0, (int)$db->fetch_field($db->simple_select('postranking_deleted', 'COUNT(*) AS n', "username LIKE 'SELFTEST\\_%'"), 'n'));
