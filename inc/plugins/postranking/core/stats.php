@@ -179,6 +179,10 @@ function postranking_stats_since_label(int $first): string
         if ($year >= 1970 && checkdate($month, $day, $year)) {
             if (!isset($m[3])) {
                 $key = 'month_' . $month;
+                if (!isset($lang->$key) && is_object($lang)) {
+                    // Month names live in the global language file (not loaded in every context, e.g. CLI).
+                    $lang->load('global');
+                }
 
                 return (isset($lang->$key) ? $lang->$key : (string)$month) . ' ' . $year;
             }
