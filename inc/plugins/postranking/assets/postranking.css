@@ -256,11 +256,18 @@
 	background: var(--postranking-stats-bg);
 }
 
+/* Themes often style every h2 as a bar: reset that, keep the theme's heading font. */
 .postranking_stats_title {
 	margin: 0 0 8px;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
 	color: var(--postranking-muted);
-	font-size: 0.9em;
+	font-size: 1.15em;
 	font-weight: normal;
+	text-align: left;
+	text-transform: none;
 }
 
 .postranking_stats_sentence {
