@@ -1,0 +1,315 @@
+<?php
+/**
+ * Posting Ranking (postranking)
+ *
+ * Ranglisten ueber die Zeichenzahl sichtbarer Beitraege in ausgewaehlten Foren.
+ * Main plugin file: info, lifecycle and hook registration. The logic lives in
+ * inc/plugins/postranking/core/*.php.
+ */
+
+if (!defined('IN_MYBB')) {
+    die('Direct initialization of this file is not allowed.');
+}
+
+if (!defined('POSTRANKING_VERSION')) {
+    define('POSTRANKING_VERSION', '1.0.0');
+}
+
+require_once MYBB_ROOT . 'inc/plugins/postranking/core/counter.php';
+require_once MYBB_ROOT . 'inc/plugins/postranking/core/period.php';
+require_once MYBB_ROOT . 'inc/plugins/postranking/core/ranking.php';
+require_once MYBB_ROOT . 'inc/plugins/postranking/core/hooks.php';
+
+// Post hooks run in the frontend and in the ACP (the ACP can edit posts as well).
+$plugins->add_hook('datahandler_post_insert_post_end', 'postranking_handle_post_insert');
+$plugins->add_hook('datahandler_post_insert_thread_end', 'postranking_handle_post_insert');
+$plugins->add_hook('datahandler_post_insert_merge', 'postranking_handle_post_insert');
+$plugins->add_hook('datahandler_post_update_end', 'postranking_handle_post_update');
+$plugins->add_hook('class_moderation_merge_posts', 'postranking_handle_merge_posts');
+$plugins->add_hook('class_moderation_delete_post', 'postranking_handle_delete_post');
+
+if (defined('IN_ADMINCP')) {
+    $plugins->add_hook('admin_tools_menu', 'postranking_admin_menu');
+    $plugins->add_hook('admin_tools_action_handler', 'postranking_admin_action_handler');
+    $plugins->add_hook('admin_tools_permissions', 'postranking_admin_permissions');
+    // Loads the admin language file so the translated setting titles are used.
+    $plugins->add_hook('admin_config_settings_begin', 'postranking_admin_load_lang');
+} else {
+    $plugins->add_hook('global_intermediate', 'postranking_handle_header');
+    $plugins->add_hook('index_end', 'postranking_handle_index');
+
+    // The plugin file runs inside a method scope, so $templatelist must be reached via $GLOBALS.
+    if (isset($GLOBALS['templatelist']) && is_string($GLOBALS['templatelist'])) {
+        $GLOBALS['templatelist'] .= ',postranking_header_link';
+        if (defined('THIS_SCRIPT') && THIS_SCRIPT === 'index.php') {
+            $GLOBALS['templatelist'] .= ',postranking_index,postranking_index_box,postranking_index_row';
+        }
+    }
+}
+
+/**
+ * Plugin information for the ACP plugin list.
+ *
+ * @return array
+ */
+function postranking_info(): array
+{
+    return [
+        'name'          => 'Posting Ranking',
+        'description'   => 'Rankings of how many characters accounts wrote in selected forums, per character or per person.',
+        'website'       => 'https://github.com/pand0rica/postranking',
+        'author'        => 'pand0rica',
+        'authorsite'    => 'https://github.com/pand0rica',
+        'version'       => '1.0.0',
+        'guid'          => '',
+        'codename'      => 'postranking',
+        'compatibility' => '18*',
+    ];
+}
+
+/**
+ * Creates tables and settings (user data, removed again in uninstall()).
+ */
+function postranking_install(): void
+{
+    global $db;
+
+    $db->query("CREATE TABLE IF NOT EXISTS `" . TABLE_PREFIX . "postranking_rankings` (
+        `id`               INT(11) NOT NULL AUTO_INCREMENT,
+        `title`            VARCHAR(255) COLLATE utf8_unicode_ci NOT NULL DEFAULT '',
+        `description`      TEXT COLLATE utf8_unicode_ci,
+        `mode`             VARCHAR(10) COLLATE utf8_unicode_ci NOT NULL DEFAULT 'chara',
+        `period_type`      VARCHAR(10) COLLATE utf8_unicode_ci NOT NULL DEFAULT 'year',
+        `period_start`     INT(11) NOT NULL DEFAULT 0,
+        `period_end`       INT(11) NOT NULL DEFAULT 0,
+        `forums`           TEXT COLLATE utf8_unicode_ci,
+        `groups`           TEXT COLLATE utf8_unicode_ci,
+        `exclude_uids`     TEXT COLLATE utf8_unicode_ci,
+        `count_markup`     TINYINT(1) NOT NULL DEFAULT 0,
+        `count_whitespace` TINYINT(1) NOT NULL DEFAULT 1,
+        `view_groups`      TEXT COLLATE utf8_unicode_ci,
+        `index_limit`      INT(11) NOT NULL DEFAULT 0,
+        `active`           TINYINT(1) NOT NULL DEFAULT 1,
+        `disporder`        INT(11) NOT NULL DEFAULT 0,
+        PRIMARY KEY (`id`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;");
+
+    $db->query("CREATE TABLE IF NOT EXISTS `" . TABLE_PREFIX . "postranking_chars` (
+        `pid`               INT(11) NOT NULL,
+        `msg_len`           INT(11) NOT NULL DEFAULT 0,
+        `chars_markup_ws`   INT(10) UNSIGNED NOT NULL DEFAULT 0,
+        `chars_markup_nows` INT(10) UNSIGNED NOT NULL DEFAULT 0,
+        `chars_plain_ws`    INT(10) UNSIGNED NOT NULL DEFAULT 0,
+        `chars_plain_nows`  INT(10) UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (`pid`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;");
+
+    postranking_install_settings();
+    rebuild_settings();
+}
+
+/**
+ * @return bool
+ */
+function postranking_is_installed(): bool
+{
+    global $db;
+
+    return $db->table_exists('postranking_rankings');
+}
+
+/**
+ * Removes tables, settings and the setting group.
+ */
+function postranking_uninstall(): void
+{
+    global $db;
+
+    $db->drop_table('postranking_chars');
+    $db->drop_table('postranking_rankings');
+
+    $db->delete_query('settings', "name LIKE 'postranking\\_%'");
+    $db->delete_query('settinggroups', "name = 'postranking'");
+    rebuild_settings();
+}
+
+/**
+ * Idempotent: creates the setting group and missing settings, never touches existing values.
+ */
+function postranking_install_settings(): void
+{
+    global $db;
+
+    $existing = $db->fetch_array($db->simple_select('settinggroups', 'gid', "name = 'postranking'"));
+    if (is_array($existing)) {
+        $gid = (int)$existing['gid'];
+    } else {
+        $gid = (int)$db->insert_query('settinggroups', [
+            'name'        => 'postranking',
+            'title'       => 'Posting Ranking',
+            'description' => 'Settings for the Posting Ranking plugin.',
+            'disporder'   => 50,
+            'isdefault'   => 0,
+        ]);
+    }
+
+    $settings = [
+        [
+            'name'        => 'postranking_enabled',
+            'title'       => 'Enable Posting Ranking',
+            'description' => 'Enables the ranking page, the header link and the index widgets.',
+            'optionscode' => 'yesno',
+            'value'       => '1',
+            'disporder'   => 1,
+        ],
+        [
+            'name'        => 'postranking_perpage',
+            'title'       => 'Entries per page',
+            'description' => 'Number of entries per page on the ranking page. 0 shows all entries.',
+            'optionscode' => 'numeric',
+            'value'       => '50',
+            'disporder'   => 2,
+        ],
+    ];
+
+    foreach ($settings as $setting) {
+        $check = $db->fetch_array($db->simple_select(
+            'settings',
+            'sid',
+            "name = '" . $db->escape_string($setting['name']) . "'"
+        ));
+        if (is_array($check)) {
+            continue;
+        }
+        $setting['gid'] = $gid;
+        $db->insert_query('settings', [
+            'name'        => $db->escape_string($setting['name']),
+            'title'       => $db->escape_string($setting['title']),
+            'description' => $db->escape_string($setting['description']),
+            'optionscode' => $db->escape_string($setting['optionscode']),
+            'value'       => $db->escape_string($setting['value']),
+            'disporder'   => (int)$setting['disporder'],
+            'gid'         => $gid,
+        ]);
+    }
+}
+
+/**
+ * Loads templates and stylesheet, injects the index placeholder.
+ */
+function postranking_activate(): void
+{
+    global $db, $mybb;
+
+    require_once MYBB_ROOT . 'inc/adminfunctions_templates.php';
+    require_once MYBB_ADMIN_DIR . 'inc/functions_themes.php';
+
+    // Only adds settings introduced by later versions, existing values stay untouched.
+    postranking_install_settings();
+
+    // Templates (.tpl file name without extension = template title).
+    $db->delete_query('templates', "title LIKE 'postranking%'");
+    $template_dir = MYBB_ROOT . 'inc/plugins/postranking/templates/';
+    if (is_dir($template_dir)) {
+        $handle = opendir($template_dir);
+        if ($handle) {
+            while (($file = readdir($handle)) !== false) {
+                if (substr($file, -4) !== '.tpl') {
+                    continue;
+                }
+                $db->insert_query('templates', [
+                    'title'    => $db->escape_string(substr($file, 0, -4)),
+                    'template' => $db->escape_string((string)file_get_contents($template_dir . $file)),
+                    'sid'      => -1,
+                    'version'  => $db->escape_string((string)$mybb->version_code),
+                    'dateline' => TIME_NOW,
+                ]);
+            }
+            closedir($handle);
+        }
+    }
+
+    // Stylesheet in all themes.
+    $css_path = MYBB_ROOT . 'inc/plugins/postranking/assets/postranking.css';
+    if (file_exists($css_path)) {
+        $css = $db->escape_string((string)file_get_contents($css_path));
+        $themes = $db->simple_select('themes', 'tid');
+        while ($theme = $db->fetch_array($themes)) {
+            $tid = (int)$theme['tid'];
+            $existing = $db->fetch_array($db->simple_select(
+                'themestylesheets',
+                'sid',
+                "name = 'postranking.css' AND tid = " . $tid
+            ));
+            if (is_array($existing)) {
+                $db->update_query('themestylesheets', [
+                    'stylesheet'   => $css,
+                    'attachedto'   => 'postranking.php|index.php',
+                    'lastmodified' => TIME_NOW,
+                ], 'sid = ' . (int)$existing['sid'], 1);
+            } else {
+                $sid = (int)$db->insert_query('themestylesheets', [
+                    'name'         => 'postranking.css',
+                    'tid'          => $tid,
+                    'attachedto'   => 'postranking.php|index.php',
+                    'stylesheet'   => $css,
+                    'lastmodified' => TIME_NOW,
+                    'cachefile'    => 'postranking.css',
+                ]);
+                $db->update_query('themestylesheets', ['cachefile' => 'css.php?stylesheet=' . $sid], 'sid = ' . $sid, 1);
+            }
+            update_theme_stylesheet_list($tid);
+        }
+    }
+
+    // Index injection (idempotent: remove first, then add behind {$forums}).
+    postranking_remove_index_injection();
+    find_replace_templatesets(
+        'index',
+        '#' . preg_quote('{$forums}', '#') . '#',
+        "{\$forums}\n{\$postranking_index}"
+    );
+}
+
+/**
+ * Mirror image of activate(): templates, stylesheet and injection. Settings stay.
+ */
+function postranking_deactivate(): void
+{
+    global $db;
+
+    require_once MYBB_ROOT . 'inc/adminfunctions_templates.php';
+    require_once MYBB_ADMIN_DIR . 'inc/functions_themes.php';
+
+    postranking_remove_index_injection();
+
+    $db->delete_query('templates', "title LIKE 'postranking%'");
+
+    $db->delete_query('themestylesheets', "name = 'postranking.css'");
+    $themes = $db->simple_select('themes', 'tid');
+    while ($theme = $db->fetch_array($themes)) {
+        update_theme_stylesheet_list((int)$theme['tid']);
+    }
+}
+
+/**
+ * Removes {$postranking_index} from every version of the index template.
+ */
+function postranking_remove_index_injection(): void
+{
+    require_once MYBB_ROOT . 'inc/adminfunctions_templates.php';
+
+    find_replace_templatesets(
+        'index',
+        '#' . preg_quote("\n{\$postranking_index}", '#') . '#',
+        '',
+        0
+    );
+    // Also covers a placeholder that was moved/edited by hand.
+    find_replace_templatesets(
+        'index',
+        '#' . preg_quote('{$postranking_index}', '#') . '#',
+        '',
+        0
+    );
+}
