@@ -12,16 +12,55 @@ if (!defined('IN_MYBB')) {
 }
 
 /**
- * Creates the table for deleted characters if it is missing (install() and activate() migration).
- * Uses the board's own charset/collation so the JOIN on posts.username needs no conversion.
+ * Charset and collation of posts.username. The deleted table must use exactly these, otherwise
+ * MySQL refuses the JOIN on the name ("Illegal mix of collations"). The board default from
+ * build_create_table_collation() is not enough: older tables often differ from it
+ * (e.g. utf8mb4_0900_ai_ci columns vs. utf8mb4_general_ci default on MySQL 8).
+ *
+ * @return array{charset: string, collation: string}|null Null if unknown (non-MySQL or no access).
+ */
+function postranking_username_collation(): ?array
+{
+    global $db;
+
+    if (strpos((string)$db->type, 'mysql') !== 0) {
+        return null;
+    }
+    $row = $db->fetch_array($db->query("SHOW FULL COLUMNS FROM `" . TABLE_PREFIX . "posts` LIKE 'username'"));
+    $collation = is_array($row) ? (string)($row['Collation'] ?? '') : '';
+    if (!preg_match('/^([a-z0-9]+)_[a-z0-9_]+$/', $collation, $match)) {
+        return null;
+    }
+
+    return ['charset' => $match[1], 'collation' => $collation];
+}
+
+/**
+ * Creates the table for deleted characters if it is missing (install() and activate() migration)
+ * and keeps its collation in line with posts.username, so the JOIN on the name always works.
  */
 function postranking_create_deleted_table(): void
 {
     global $db;
 
+    $target = postranking_username_collation();
+
     if ($db->table_exists('postranking_deleted')) {
+        if ($target === null) {
+            return;
+        }
+        $row = $db->fetch_array($db->query("SHOW FULL COLUMNS FROM `" . TABLE_PREFIX . "postranking_deleted` LIKE 'username'"));
+        if (is_array($row) && (string)($row['Collation'] ?? '') !== $target['collation']) {
+            $db->write_query("ALTER TABLE `" . TABLE_PREFIX . "postranking_deleted`
+                CONVERT TO CHARACTER SET " . $target['charset'] . " COLLATE " . $target['collation']);
+        }
+
         return;
     }
+
+    $table_collation = $target !== null
+        ? ' CHARACTER SET ' . $target['charset'] . ' COLLATE ' . $target['collation']
+        : $db->build_create_table_collation();
 
     $db->write_query("CREATE TABLE `" . TABLE_PREFIX . "postranking_deleted` (
         `id`               INT(11) NOT NULL AUTO_INCREMENT,
@@ -35,7 +74,7 @@ function postranking_create_deleted_table(): void
         PRIMARY KEY (`id`),
         UNIQUE KEY `username` (`username`),
         KEY `main_uid` (`main_uid`)
-    ) ENGINE=InnoDB" . $db->build_create_table_collation() . ";");
+    ) ENGINE=InnoDB" . $table_collation . ";");
 }
 
 /**
