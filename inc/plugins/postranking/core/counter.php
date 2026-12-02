@@ -226,6 +226,54 @@ function postranking_heal_cache(string $where, bool $deleted = false): int
     return count($pids);
 }
 
+/** Posts per request whose missing word count is filled in while viewing a ranking. */
+const POSTRANKING_WORDS_HEAL_LIMIT = 2000;
+
+/**
+ * Fills in the word count of cached posts that were counted before words existed (words IS NULL).
+ * Limited per request, so a ranking page stays fast; the rest follows on the next views.
+ *
+ * @param string $where   Condition built by postranking_build_where() (see postranking_heal_cache()).
+ * @param bool   $deleted Join the deleted-characters table instead of users.
+ * @param int    $limit   Maximum number of posts.
+ * @return int Number of recalculated posts.
+ */
+function postranking_heal_words(string $where, bool $deleted = false, int $limit = POSTRANKING_WORDS_HEAL_LIMIT): int
+{
+    global $db;
+
+    static $has_words = null;
+    if ($has_words === null) {
+        $has_words = (bool)$db->field_exists('words', 'postranking_chars');
+    }
+    if (!$has_words) {
+        return 0;
+    }
+
+    $join = $deleted
+        ? 'INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (d.username = p.username)'
+        : 'INNER JOIN ' . TABLE_PREFIX . 'users u ON (u.uid = p.uid)';
+
+    $pids = [];
+    $query = $db->query(
+        'SELECT p.pid FROM ' . TABLE_PREFIX . 'posts p
+         INNER JOIN ' . TABLE_PREFIX . 'threads t ON (t.tid = p.tid)
+         ' . $join . '
+         INNER JOIN ' . TABLE_PREFIX . 'postranking_chars c ON (c.pid = p.pid)
+         WHERE ' . $where . ' AND c.words IS NULL
+         LIMIT ' . max(1, $limit)
+    );
+    while ($row = $db->fetch_array($query)) {
+        $pids[] = (int)$row['pid'];
+    }
+
+    if (!empty($pids)) {
+        postranking_cache_posts($pids);
+    }
+
+    return count($pids);
+}
+
 /**
  * One batch of the full cache rebuild (ACP). Posts are processed by ascending pid.
  *

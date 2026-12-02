@@ -504,6 +504,27 @@ function postranking_selftest_rows_hook(&$args): void
         $args['rows'][$i]['marker'] = 'hooked';
     }
 }
+echo "
+[ranking summary]
+";
+$summary = postranking_summarize_rows([
+    ['chars' => 300, 'posts' => 2, 'words' => 50, 'words_missing' => 0, 'charas' => []],
+    ['chars' => 200, 'posts' => 3, 'words' => 40, 'words_missing' => 0, 'charas' => [['uid' => 1], ['uid' => 2]]],
+]);
+check('summary entries', 2, $summary['entries']);
+check('summary charas (rows without charas count as one)', 3, $summary['charas']);
+check('summary posts', 5, $summary['posts']);
+check('summary chars', 500, $summary['chars']);
+check('summary words', 90, $summary['words']);
+check('summary words complete', true, $summary['words_complete']);
+check('summary words incomplete when a post lacks its word count', false,
+    postranking_summarize_rows([['chars' => 1, 'posts' => 1, 'words' => 0, 'words_missing' => 1]])['words_complete']);
+check('summary of an empty ranking', 0, postranking_summarize_rows([])['entries']);
+$api = postranking_get_ranking($id, '');
+$api_summary = postranking_summarize_rows($api['rows']);
+check('summary chars match the rows of the ranking', array_sum(array_column($api['rows'], 'chars')), $api_summary['chars']);
+check('summary words healed for the ranking', true, $api_summary['words_complete']);
+
 $plugins->add_hook('postranking_rows', 'postranking_selftest_rows_hook');
 $api = postranking_get_ranking($id, '');
 check('postranking_rows hook changes rows by reference', 'hooked', $api['rows'][0]['marker'] ?? null);
