@@ -74,6 +74,21 @@ function postranking_handle_delete_post($pid): void
 }
 
 /**
+ * Account deletion starts: remember deleted characters (name + owner) before MyBB sets
+ * their posts to uid = 0. delete_uids is still an array at this point.
+ *
+ * @param UserDataHandler $handler
+ */
+function postranking_handle_user_delete($handler): void
+{
+    if (!is_object($handler) || empty($handler->delete_uids) || !is_array($handler->delete_uids)) {
+        return;
+    }
+
+    postranking_capture_deleted_users($handler->delete_uids);
+}
+
+/**
  * Provides {$postranking_link} for the header template.
  */
 function postranking_handle_header(): void
@@ -145,13 +160,24 @@ function postranking_handle_index(): void
 }
 
 /**
- * Profile link with group formatting; the name is escaped here.
+ * Profile link with group formatting; the name is escaped here. Deleted characters have no
+ * profile any more: plain name plus a "deleted" badge.
  *
- * @param array $user uid, username, usergroup, displaygroup.
+ * @param array $user uid, username, usergroup, displaygroup, deleted (optional).
  * @return string HTML
  */
 function postranking_get_user_link(array $user): string
 {
+    global $templates, $lang;
+
+    if (!empty($user['deleted'])) {
+        $deleted_name = htmlspecialchars_uni((string)$user['username']);
+        $badge = '';
+        eval('$badge = "' . $templates->get('postranking_deleted_badge') . '";');
+
+        return '<span class="postranking_name_deleted">' . $deleted_name . '</span>' . $badge;
+    }
+
     return build_profile_link(
         format_name(
             htmlspecialchars_uni((string)$user['username']),
@@ -180,20 +206,74 @@ function postranking_render_rows(array $rows): string
         $chars = my_number_format((int)$row['chars']);
         $posts = my_number_format((int)$row['posts']);
         $avg = my_number_format((int)($row['avg'] ?? 0));
-
-        $charas = '';
-        if (!empty($row['charas']) && is_array($row['charas'])) {
-            $items = [];
-            foreach ($row['charas'] as $chara) {
-                $items[] = postranking_get_user_link($chara) . ' <span class="postranking_muted">('
-                    . my_number_format((int)$chara['chars']) . ')</span>';
-            }
-            $charas_list = implode(', ', $items);
-            eval('$charas = "' . $templates->get('postranking_row_charas') . '";');
-        }
+        $charas = postranking_render_charas($row);
 
         eval('$html .= "' . $templates->get('postranking_row') . '";');
     }
+
+    return $html;
+}
+
+/**
+ * Character breakdown below a person row (mode "player").
+ *
+ * One character other than the main account: a short "written as" line. Two or more: a
+ * collapsible block whose summary shows a stacked share bar (one segment per character,
+ * strongest first) and the number of characters; the list shows characters, share and posts.
+ * Native <details>, no JavaScript.
+ *
+ * @param array $row Person row with charas (sorted by characters descending).
+ * @return string HTML
+ */
+function postranking_render_charas(array $row): string
+{
+    global $templates, $lang;
+
+    $charas = (!empty($row['charas']) && is_array($row['charas'])) ? array_values($row['charas']) : [];
+    $count = count($charas);
+    if ($count === 0) {
+        return '';
+    }
+
+    $html = '';
+    if ($count === 1) {
+        $only = $charas[0];
+        // The main account wrote under its own name only: nothing to add.
+        if (empty($only['deleted']) && (int)$only['uid'] === (int)$row['uid']) {
+            return '';
+        }
+        $alias_text = $lang->sprintf($lang->postranking_written_as, postranking_get_user_link($only));
+        eval('$html = "' . $templates->get('postranking_row_alias') . '";');
+
+        return $html;
+    }
+
+    $total = max(1, (int)$row['chars']);
+    $bar_segments = '';
+    $chara_items = '';
+    foreach ($charas as $chara) {
+        $share = ((int)$chara['chars'] / $total) * 100;
+
+        // Segment weight (flex-grow), always a plain decimal number for CSS.
+        $share_css = sprintf('%.3F', $share);
+        $segment_class = !empty($chara['deleted']) ? ' postranking_bar_segment_deleted' : '';
+        $chara_chars = $lang->sprintf($lang->postranking_chara_chars, my_number_format((int)$chara['chars']));
+        $segment_title = htmlspecialchars_uni((string)$chara['username'] . ': ' . $chara_chars);
+        eval('$bar_segments .= "' . $templates->get('postranking_bar_segment') . '";');
+
+        $chara_name = postranking_get_user_link($chara);
+        $chara_class = !empty($chara['deleted']) ? ' postranking_chara_deleted' : '';
+        $chara_posts = ((int)$chara['posts'] === 1)
+            ? $lang->postranking_chara_posts_one
+            : $lang->sprintf($lang->postranking_chara_posts, my_number_format((int)$chara['posts']));
+        $chara_share = ($share > 0 && $share < 1)
+            ? $lang->postranking_chara_share_below_one
+            : $lang->sprintf($lang->postranking_chara_share, (int)round($share));
+        eval('$chara_items .= "' . $templates->get('postranking_chara_item') . '";');
+    }
+
+    $charas_summary = $lang->sprintf($lang->postranking_charas_count, my_number_format($count));
+    eval('$html = "' . $templates->get('postranking_row_charas') . '";');
 
     return $html;
 }

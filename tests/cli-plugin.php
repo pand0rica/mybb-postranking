@@ -2,7 +2,7 @@
 /**
  * CLI lifecycle helper for Posting Ranking (no ACP login needed).
  *
- * Usage: php cli-plugin.php install|uninstall|activate|deactivate|status
+ * Usage: php cli-plugin.php install|uninstall|activate|deactivate|cycle|migrate|status
  *
  * Mirrors what the ACP plugin manager does: lifecycle functions plus the plugins datacache.
  * The script may live in <mybb-root>/tests/ or in a sub directory of it.
@@ -82,6 +82,8 @@ function postranking_cli_status(): void
 
     echo 'table postranking_rankings : ' . ($db->table_exists('postranking_rankings') ? 'present' : 'MISSING') . "\n";
     echo 'table postranking_chars    : ' . ($db->table_exists('postranking_chars') ? 'present' : 'MISSING') . "\n";
+    echo 'table postranking_deleted  : ' . ($db->table_exists('postranking_deleted') ? 'present' : 'MISSING') . "\n";
+    echo 'column include_deleted     : ' . (($db->table_exists('postranking_rankings') && $db->field_exists('include_deleted', 'postranking_rankings')) ? 'present' : 'MISSING') . "\n";
     echo 'settings                   : ' . $count('settings', "name LIKE 'postranking\\_%'") . "\n";
     echo 'settinggroups              : ' . $count('settinggroups', "name = 'postranking'") . "\n";
     echo 'templates                  : ' . $count('templates', "title LIKE 'postranking%'") . "\n";
@@ -117,6 +119,23 @@ if ($cmd === 'install') {
     echo 'setting kept after deactivate/activate: ' . ($value === '77' ? 'yes' : 'NO (' . $value . ')') . PHP_EOL;
     $db->update_query('settings', ['value' => '50'], "name = 'postranking_perpage'");
     rebuild_settings();
+} elseif ($cmd === 'migrate') {
+    // Simulates an older install: no include_deleted column, no deleted table.
+    // The deleted table is only dropped when it is empty, so real mappings are never lost.
+    if ($db->field_exists('include_deleted', 'postranking_rankings')) {
+        $db->drop_column('postranking_rankings', 'include_deleted');
+    }
+    $entries = $db->table_exists('postranking_deleted')
+        ? (int)$db->fetch_field($db->simple_select('postranking_deleted', 'COUNT(*) AS n'), 'n')
+        : 0;
+    if ($entries === 0 && $db->table_exists('postranking_deleted')) {
+        $db->drop_table('postranking_deleted');
+    }
+    echo 'before activate: column ' . ($db->field_exists('include_deleted', 'postranking_rankings') ? 'present' : 'missing')
+        . ', table ' . ($db->table_exists('postranking_deleted') ? 'present (' . $entries . ' entries kept)' : 'missing') . PHP_EOL;
+    postranking_activate();
+    postranking_cli_set_active(true);
+    echo "activated (migration ran)\n";
 } elseif ($cmd === 'activate') {
     postranking_activate();
     postranking_cli_set_active(true);

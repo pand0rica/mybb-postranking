@@ -18,6 +18,7 @@ if (!defined('POSTRANKING_VERSION')) {
 require_once MYBB_ROOT . 'inc/plugins/postranking/core/counter.php';
 require_once MYBB_ROOT . 'inc/plugins/postranking/core/period.php';
 require_once MYBB_ROOT . 'inc/plugins/postranking/core/ranking.php';
+require_once MYBB_ROOT . 'inc/plugins/postranking/core/deleted.php';
 require_once MYBB_ROOT . 'inc/plugins/postranking/core/hooks.php';
 
 // Post hooks run in the frontend and in the ACP (the ACP can edit posts as well).
@@ -27,6 +28,8 @@ $plugins->add_hook('datahandler_post_insert_merge', 'postranking_handle_post_ins
 $plugins->add_hook('datahandler_post_update_end', 'postranking_handle_post_update');
 $plugins->add_hook('class_moderation_merge_posts', 'postranking_handle_merge_posts');
 $plugins->add_hook('class_moderation_delete_post', 'postranking_handle_delete_post');
+// Covers every deletion path (ACP single/bulk, merge, frontend); runs before the posts get uid = 0.
+$plugins->add_hook('datahandler_user_delete_start', 'postranking_handle_user_delete');
 
 if (defined('IN_ADMINCP')) {
     $plugins->add_hook('admin_tools_menu', 'postranking_admin_menu');
@@ -42,7 +45,7 @@ if (defined('IN_ADMINCP')) {
     if (isset($GLOBALS['templatelist']) && is_string($GLOBALS['templatelist'])) {
         $GLOBALS['templatelist'] .= ',postranking_header_link';
         if (defined('THIS_SCRIPT') && THIS_SCRIPT === 'index.php') {
-            $GLOBALS['templatelist'] .= ',postranking_index,postranking_index_box,postranking_index_row';
+            $GLOBALS['templatelist'] .= ',postranking_index,postranking_index_box,postranking_index_row,postranking_deleted_badge';
         }
     }
 }
@@ -87,6 +90,7 @@ function postranking_install(): void
         `exclude_uids`     TEXT COLLATE utf8_unicode_ci,
         `count_markup`     TINYINT(1) NOT NULL DEFAULT 0,
         `count_whitespace` TINYINT(1) NOT NULL DEFAULT 1,
+        `include_deleted`  TINYINT(1) NOT NULL DEFAULT 1,
         `view_groups`      TEXT COLLATE utf8_unicode_ci,
         `index_limit`      INT(11) NOT NULL DEFAULT 0,
         `active`           TINYINT(1) NOT NULL DEFAULT 1,
@@ -104,8 +108,25 @@ function postranking_install(): void
         PRIMARY KEY (`pid`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;");
 
+    postranking_create_deleted_table();
+
     postranking_install_settings();
     rebuild_settings();
+}
+
+/**
+ * Idempotent schema migration for installations of an earlier development state
+ * (called from activate()).
+ */
+function postranking_migrate(): void
+{
+    global $db;
+
+    if (!$db->field_exists('include_deleted', 'postranking_rankings')) {
+        $db->write_query('ALTER TABLE `' . TABLE_PREFIX . 'postranking_rankings`
+            ADD COLUMN `include_deleted` TINYINT(1) NOT NULL DEFAULT 1 AFTER `count_whitespace`');
+    }
+    postranking_create_deleted_table();
 }
 
 /**
@@ -125,6 +146,7 @@ function postranking_uninstall(): void
 {
     global $db;
 
+    $db->drop_table('postranking_deleted');
     $db->drop_table('postranking_chars');
     $db->drop_table('postranking_rankings');
 
@@ -204,7 +226,8 @@ function postranking_activate(): void
     require_once MYBB_ROOT . 'inc/adminfunctions_templates.php';
     require_once MYBB_ADMIN_DIR . 'inc/functions_themes.php';
 
-    // Only adds settings introduced by later versions, existing values stay untouched.
+    // Schema migration and settings of later versions; existing values stay untouched.
+    postranking_migrate();
     postranking_install_settings();
 
     // Templates (.tpl file name without extension = template title).

@@ -80,6 +80,9 @@ function postranking_selftest_cleanup(): void
     }
     $db->delete_query('users', "username LIKE 'SELFTEST\\_%'");
     $db->delete_query('postranking_rankings', "title LIKE 'SELFTEST%'");
+    if ($db->table_exists('postranking_deleted')) {
+        $db->delete_query('postranking_deleted', "username LIKE 'SELFTEST\\_%'");
+    }
 }
 
 postranking_selftest_cleanup();
@@ -358,6 +361,113 @@ check('archive years reach back to 2025', true, count($options) >= 2 && $options
 $options = postranking_period_options($month_ranking);
 check('archive months reach back to 2025-12', '2025-12', $options[count($options) - 1]['key']);
 
+echo "\n[deleted characters]\n";
+if (!$db->table_exists('postranking_deleted')) {
+    check('table postranking_deleted present (reactivate the plugin)', true, false);
+} else {
+    // Posts of deleted accounts: uid = 0, the old name stays in posts.username.
+    $make_named_post = function (int $uid, string $name, int $chars) use ($db, $th_in, $fid_in, $t_in): int {
+        return (int)$db->insert_query('posts', [
+            'tid' => $th_in, 'fid' => $fid_in, 'uid' => $uid, 'username' => $db->escape_string($name),
+            'dateline' => $t_in, 'visible' => 1, 'message' => $db->escape_string(str_repeat('x', $chars)),
+        ]);
+    };
+    $p_x1 = $make_named_post(0, 'SELFTEST_X', 300);   // auto entry, group 2, owned by A
+    $p_y1 = $make_named_post(0, 'SELFTEST_Y', 120);   // manual entry without groups and owner
+    $p_z1 = $make_named_post(0, 'SELFTEST_Z', 400);   // auto entry, group 7 (filtered by groups [2])
+    $p_w1 = $make_named_post(0, 'SELFTEST_W', 80);    // no entry at all
+
+    $id_x = postranking_db_save_deleted([
+        'username' => 'SELFTEST_X', 'old_uid' => 2147483001, 'main_uid' => $uid_a, 'usergroup' => 2,
+        'additionalgroups' => '', 'deleted_at' => TIME_NOW, 'source' => 'auto',
+    ]);
+    $id_y = postranking_db_save_deleted(['username' => 'SELFTEST_Y', 'source' => 'manual']);
+    postranking_db_save_deleted([
+        'username' => 'SELFTEST_Z', 'old_uid' => 2147483002, 'main_uid' => 0, 'usergroup' => 7, 'source' => 'auto',
+    ]);
+    check('save deleted returns ids', true, $id_x > 0 && $id_y > 0);
+    check('get deleted by name (case-insensitive)', $id_x, postranking_db_get_deleted_by_name('selftest_x')['id'] ?? null);
+    check('manual entry has no groups', 0, postranking_db_get_deleted($id_y)['usergroup']);
+
+    $result = postranking_aggregate_ranking($ranking, '');
+    check('chara: deleted X counted, manual Y always, Z filtered, W unmapped', [
+        '1:SELFTEST_X:300:1', '2:SELFTEST_B:200:1', '2:SELFTEST_F:200:1', '4:SELFTEST_A:150:2',
+        '4:SELFTEST_G:150:1', '6:SELFTEST_Y:120:1',
+    ], postranking_selftest_flat($result));
+    check('chara: deleted row flagged', true, $result['rows'][0]['deleted']);
+    check('chara: deleted row has uid 0', 0, $result['rows'][0]['uid']);
+
+    $result = postranking_aggregate_ranking($ranking_player, '');
+    check('player: X grouped under A, Y on its own', [
+        '1:SELFTEST_A:650:4', '2:SELFTEST_F:200:1', '3:SELFTEST_G:150:1', '4:SELFTEST_Y:120:1',
+    ], postranking_selftest_flat($result));
+    $charas = [];
+    foreach ($result['rows'][0]['charas'] as $chara) {
+        $charas[] = $chara['username'] . ':' . $chara['chars'] . ':' . (!empty($chara['deleted']) ? 'deleted' : 'active');
+    }
+    check('player: charas of A incl. deleted X', ['SELFTEST_X:300:deleted', 'SELFTEST_B:200:active', 'SELFTEST_A:150:active'], $charas);
+    check('player: owner-less deleted row flagged', true, $result['rows'][3]['deleted']);
+
+    $result = postranking_aggregate_ranking(postranking_normalize_ranking(array_merge($base, ['include_deleted' => 0])), '');
+    check('include_deleted = 0 ignores deleted characters', [
+        '1:SELFTEST_B:200:1', '1:SELFTEST_F:200:1', '3:SELFTEST_A:150:2', '3:SELFTEST_G:150:1',
+    ], postranking_selftest_flat($result));
+
+    $result = postranking_aggregate_ranking(postranking_normalize_ranking(array_merge($base, ['groups' => [7]])), '');
+    check('groups [7]: stored group of Z, manual Y always', [
+        '1:SELFTEST_E:400:1', '1:SELFTEST_Z:400:1', '3:SELFTEST_Y:120:1',
+    ], postranking_selftest_flat($result));
+
+    $result = postranking_aggregate_ranking(postranking_normalize_ranking(array_merge($base, ['exclude_uids' => [$uid_d, 2147483001]])), '');
+    check('exclusion list matches the old uid of X', false, in_array('1:SELFTEST_X:300:1', postranking_selftest_flat($result), true));
+
+    $counts = postranking_count_deleted_posts();
+    check('post count per deleted name', 1, $counts['selftest_x'] ?? null);
+
+    $tmp_id = postranking_db_save_ranking($base);
+    $unmapped = [];
+    foreach (postranking_get_unmapped_names(1000) as $entry) {
+        $unmapped[$entry['username']] = $entry['posts'];
+    }
+    postranking_db_delete_ranking($tmp_id);
+    check('unmapped names list W', 1, $unmapped['SELFTEST_W'] ?? null);
+    check('unmapped names skip mapped X', false, isset($unmapped['SELFTEST_X']));
+
+    // Frontend: share bar with a hatched segment for the deleted character.
+    $lang->load('postranking');
+    $result = postranking_aggregate_ranking($ranking_player, '');
+    $html = postranking_render_charas($result['rows'][0]);
+    check('render: one segment per chara', 3, substr_count($html, 'class="postranking_bar_segment'));
+    check('render: deleted segment marked', 1, substr_count($html, 'postranking_bar_segment_deleted'));
+    check('render: three list items', 3, substr_count($html, '<li'));
+    check('render: single own chara adds nothing', '', postranking_render_charas([
+        'uid' => $uid_g, 'charas' => [['uid' => $uid_g, 'username' => 'SELFTEST_G', 'chars' => 1, 'posts' => 1, 'deleted' => false]],
+    ]));
+
+    // Capture hook: a real deletion through MyBB's UserDataHandler.
+    require_once MYBB_ROOT . 'inc/datahandlers/user.php';
+    $uid_h = $make_user('SELFTEST_H', 2, '4', $uid_a);
+    $uid_i = $make_user('SELFTEST_I', 2, '', 0);       // no posts: not captured
+    $p_h1 = $make_named_post($uid_h, 'SELFTEST_H', 90);
+    $userhandler = new UserDataHandler('delete');
+    $userhandler->delete_user([$uid_h, $uid_i], 0);
+    update_stats(['numusers' => '+2']); // the fixtures never counted as members
+    $entry = postranking_db_get_deleted_by_name('SELFTEST_H');
+    check('capture: entry created on deletion', 'auto', $entry['source'] ?? null);
+    check('capture: owner from as_uid', $uid_a, $entry['main_uid'] ?? null);
+    check('capture: old uid + groups stored', [$uid_h, 2, '4'], [$entry['old_uid'] ?? 0, $entry['usergroup'] ?? 0, $entry['additionalgroups'] ?? '']);
+    check('capture: account without posts skipped', null, postranking_db_get_deleted_by_name('SELFTEST_I'));
+    check('capture: post now has uid 0', 0, (int)$db->fetch_field($db->simple_select('posts', 'uid', 'pid = ' . $p_h1), 'uid'));
+    $result = postranking_aggregate_ranking($ranking_player, '');
+    check('capture: deleted posts still count for A', '1:SELFTEST_A:740:5', postranking_selftest_flat($result)[0]);
+
+    // Remove the deleted-character fixtures so the following checks see the original data.
+    $pids = implode(',', [$p_x1, $p_y1, $p_z1, $p_w1, $p_h1]);
+    $db->delete_query('postranking_chars', 'pid IN (' . $pids . ')');
+    $db->delete_query('posts', 'pid IN (' . $pids . ')');
+    $db->delete_query('postranking_deleted', "username LIKE 'SELFTEST\\_%'");
+}
+
 echo "\n[public API + hook]\n";
 $id = postranking_db_save_ranking($base);
 $api = postranking_get_ranking($id, '');
@@ -422,6 +532,9 @@ postranking_selftest_cleanup();
 check('fixtures removed (users)', 0, (int)$db->fetch_field($db->simple_select('users', 'COUNT(*) AS n', "username LIKE 'SELFTEST\\_%'"), 'n'));
 check('fixtures removed (threads)', 0, (int)$db->fetch_field($db->simple_select('threads', 'COUNT(*) AS n', "subject LIKE 'SELFTEST%'"), 'n'));
 check('fixtures removed (rankings)', 0, (int)$db->fetch_field($db->simple_select('postranking_rankings', 'COUNT(*) AS n', "title LIKE 'SELFTEST%'"), 'n'));
+if ($db->table_exists('postranking_deleted')) {
+    check('fixtures removed (deleted characters)', 0, (int)$db->fetch_field($db->simple_select('postranking_deleted', 'COUNT(*) AS n', "username LIKE 'SELFTEST\\_%'"), 'n'));
+}
 
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

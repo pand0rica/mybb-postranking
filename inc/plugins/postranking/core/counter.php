@@ -175,18 +175,24 @@ function postranking_count_column(array $ranking): string
  * Self-healing: recalculates all candidate posts without a cache row or whose stored
  * msg_len differs from the current CHAR_LENGTH(message) (MySQL value, never a PHP length).
  *
- * @param string $where Condition on the aliases p (posts), t (threads), u (users); built by postranking_build_where().
+ * @param string $where   Condition built by postranking_build_where(): aliases p (posts), t (threads)
+ *                        and u (users) - or d (postranking_deleted) when $deleted is true.
+ * @param bool   $deleted Join the deleted-characters table instead of users.
  * @return int Number of recalculated posts.
  */
-function postranking_heal_cache(string $where): int
+function postranking_heal_cache(string $where, bool $deleted = false): int
 {
     global $db;
+
+    $join = $deleted
+        ? 'INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (d.username = p.username)'
+        : 'INNER JOIN ' . TABLE_PREFIX . 'users u ON (u.uid = p.uid)';
 
     $pids = [];
     $query = $db->query(
         'SELECT p.pid FROM ' . TABLE_PREFIX . 'posts p
          INNER JOIN ' . TABLE_PREFIX . 'threads t ON (t.tid = p.tid)
-         INNER JOIN ' . TABLE_PREFIX . 'users u ON (u.uid = p.uid)
+         ' . $join . '
          LEFT JOIN ' . TABLE_PREFIX . 'postranking_chars c ON (c.pid = p.pid)
          WHERE ' . $where . ' AND (c.pid IS NULL OR c.msg_len <> CHAR_LENGTH(p.message))'
     );

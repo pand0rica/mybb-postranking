@@ -169,6 +169,28 @@ Alle Kit-Pfade relativ zu `<Dev-Kit>`.
 - **Abnahme:** Auf `main`: `git grep -n -I -E "h4w|--h4w"` findet nichts. Auf `h4w`: Testforum im Master-Design
   **und** einem dunklen Child-Design, mobil 375 px ohne seitliches Scrollen.
 
+## Schritt 13 – Chara-Ansicht im Modus `player` (Redesign)
+- [x] **Ziel:** Statt einer Fließtext-Liste: ein Chara, der nicht der Hauptaccount ist → „geschrieben als …“
+      (`postranking_row_alias`); ab zwei Charas `<details>`/`<summary>` (ohne JS) mit gestapeltem Anteilsbalken
+      (`postranking_bar_segment`, Breite über `--postranking-share`) und Liste (`postranking_chara_item`:
+      Punkt · Name · Zeichen · Anteil · Beiträge). Abstufung per `nth-child(5n+k)`, `tabular-nums`,
+      `:focus-visible`, `prefers-reduced-motion`, Media Queries 768/480 am Dateiende.
+- **Dateien:** `core/hooks.php` (`postranking_render_charas()`), Templates `postranking_row_charas`, `postranking_row_alias`,
+  `postranking_bar_segment`, `postranking_chara_item`, `assets/postranking.css`, Frontend-Sprachdateien
+- **Abnahme:** Selbsttest „render“; Sichtprüfung Desktop + 375 px.
+
+## Schritt 14 – Gelöschte Charas
+- [x] **Ziel:** Tabelle `postranking_deleted` (Name → Hauptaccount), Spalte `include_deleted` je Rangliste,
+      Migration in `activate()`, automatische Erfassung über `datahandler_user_delete_start`, Aggregation über
+      `p.uid = 0 AND d.username = p.username` (Gruppen gespeichert bzw. Handeintrag immer), ACP-Tab
+      „Gelöschte Charas“ mit Liste, Hinzufügen/Bearbeiten/Entfernen und Liste ungemappter Namen.
+- **Dateien:** `core/deleted.php`, `core/ranking.php`, `core/counter.php`, `core/hooks.php`, `inc/plugins/postranking.php`,
+  `admin/modules/tools/postranking.php`, Sprachdateien, Template `postranking_deleted_badge`
+- **Vorlage:** `standards/boilerplate.md` §7 (Migration) · `standards/debugging.md` Punkt 28 (Escaping bei insert/update_query)
+- **Abnahme:** `php tests/cli-plugin.php migrate` legt Spalte + Tabelle an; Selbsttest „deleted characters“
+  (chara/player, `include_deleted = 0`, Gruppen, Ausschluss, echte Löschung per `UserDataHandler`) 0 failed;
+  **manueller Klicktest** des ACP-Tabs an Nutzer\*in übergeben.
+
 ---
 
 Begleitdateien (README, PLUGIN_POST.html, CHANGELOG, LICENSE, FUNDING) macht Phase 3 (Review).

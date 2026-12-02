@@ -35,6 +35,11 @@ function postranking_acp_nav_tabs(string $active): void
             'link'        => 'index.php?module=tools-postranking&amp;action=add',
             'description' => $lang->postranking_tab_desc_add,
         ],
+        'deleted' => [
+            'title'       => $lang->postranking_tab_deleted,
+            'link'        => 'index.php?module=tools-postranking&amp;action=deleted',
+            'description' => $lang->postranking_tab_desc_deleted,
+        ],
         'rebuild' => [
             'title'       => $lang->postranking_tab_rebuild,
             'link'        => 'index.php?module=tools-postranking&amp;action=rebuild',
@@ -42,11 +47,26 @@ function postranking_acp_nav_tabs(string $active): void
         ],
     ];
 
+    // Context tabs, only visible while they are active.
     if ($active === 'edit') {
         $tabs['edit'] = [
             'title'       => $lang->postranking_tab_edit,
             'link'        => 'index.php?module=tools-postranking&amp;action=edit&amp;id=' . $mybb->get_input('id', MyBB::INPUT_INT),
             'description' => $lang->postranking_tab_desc_edit,
+        ];
+    }
+    if ($active === 'deleted_add') {
+        $tabs['deleted_add'] = [
+            'title'       => $lang->postranking_tab_deleted_add,
+            'link'        => 'index.php?module=tools-postranking&amp;action=deleted_add',
+            'description' => $lang->postranking_tab_desc_deleted_add,
+        ];
+    }
+    if ($active === 'deleted_edit') {
+        $tabs['deleted_edit'] = [
+            'title'       => $lang->postranking_tab_deleted_edit,
+            'link'        => 'index.php?module=tools-postranking&amp;action=deleted_edit&amp;id=' . $mybb->get_input('id', MyBB::INPUT_INT),
+            'description' => $lang->postranking_tab_desc_deleted_edit,
         ];
     }
 
@@ -124,6 +144,7 @@ function postranking_acp_form_defaults(): array
         'exclude_names'    => '',
         'count_markup'     => 0,
         'count_whitespace' => 1,
+        'include_deleted'  => 1,
         'view_groups'      => [],
         'view_all'         => true,
         'index_limit'      => 0,
@@ -160,6 +181,7 @@ function postranking_acp_form_from_ranking(array $ranking): array
         'exclude_names'    => postranking_acp_uids_to_names($ranking['exclude_uids']),
         'count_markup'     => $ranking['count_markup'],
         'count_whitespace' => $ranking['count_whitespace'],
+        'include_deleted'  => $ranking['include_deleted'],
         'view_groups'      => in_array(-1, $ranking['view_groups'], true) ? [] : $ranking['view_groups'],
         'view_all'         => in_array(-1, $ranking['view_groups'], true),
         'index_limit'      => $ranking['index_limit'],
@@ -206,6 +228,7 @@ function postranking_acp_read_form(): array
         'exclude_names'    => $mybb->get_input('exclude_names'),
         'count_markup'     => $mybb->get_input('count_markup', MyBB::INPUT_INT) === 1 ? 1 : 0,
         'count_whitespace' => $mybb->get_input('count_whitespace', MyBB::INPUT_INT) === 1 ? 1 : 0,
+        'include_deleted'  => $mybb->get_input('include_deleted', MyBB::INPUT_INT) === 1 ? 1 : 0,
         'view_groups'      => $int_list('view_groups'),
         'view_all'         => $mybb->get_input('view_all', MyBB::INPUT_INT) === 1,
         'index_limit'      => max(0, min(100, $mybb->get_input('index_limit', MyBB::INPUT_INT))),
@@ -237,6 +260,7 @@ function postranking_acp_validate(array $form, array &$errors): array
         'exclude_uids'     => [],
         'count_markup'     => $form['count_markup'],
         'count_whitespace' => $form['count_whitespace'],
+        'include_deleted'  => $form['include_deleted'],
         'view_groups'      => [],
         'index_limit'      => $form['index_limit'],
         'active'           => $form['active'],
@@ -407,6 +431,11 @@ function postranking_acp_render_form(array $form, string $url, string $button): 
         $lang->postranking_form_count_whitespace_desc,
         $html->generate_yes_no_radio('count_whitespace', (string)$form['count_whitespace'])
     );
+    $container->output_row(
+        $lang->postranking_form_include_deleted,
+        $lang->postranking_form_include_deleted_desc,
+        $html->generate_yes_no_radio('include_deleted', (string)$form['include_deleted'])
+    );
 
     $container->output_row(
         $lang->postranking_form_view_groups,
@@ -441,9 +470,278 @@ function postranking_acp_render_form(array $form, string $url, string $button): 
     $html->end();
 }
 
+/**
+ * Renders the add / edit form for a deleted character.
+ *
+ * @param array      $form   username, owner (user name of the main account).
+ * @param string     $url    Form action URL (HTML escaped).
+ * @param array|null $entry  Stored entry when editing (for the read-only info row).
+ */
+function postranking_acp_render_deleted_form(array $form, string $url, ?array $entry): void
+{
+    global $lang, $mybb;
+
+    $html = new Form($url, 'post');
+    $container = new FormContainer($lang->postranking_deleted_form_title);
+
+    $container->output_row(
+        $lang->postranking_deleted_form_name . ' <em>*</em>',
+        $lang->postranking_deleted_form_name_desc,
+        $html->generate_text_box('username', $form['username'], ['id' => 'username']),
+        'username'
+    );
+    $container->output_row(
+        $lang->postranking_deleted_form_owner,
+        $lang->postranking_deleted_form_owner_desc,
+        $html->generate_text_box('owner', $form['owner'], ['id' => 'owner']),
+        'owner'
+    );
+
+    if ($entry !== null) {
+        $date_format = (string)($mybb->settings['dateformat'] ?? 'd.m.Y');
+        $info = $lang->sprintf(
+            $entry['source'] === 'auto' ? $lang->postranking_deleted_info_auto : $lang->postranking_deleted_info_manual,
+            my_date($date_format, $entry['deleted_at'])
+        );
+        if ($entry['old_uid'] > 0) {
+            $info .= '<br />' . $lang->sprintf($lang->postranking_deleted_info_old_uid, (int)$entry['old_uid']);
+        }
+        $container->output_row($lang->postranking_deleted_form_info, '', $info);
+    }
+
+    $container->end();
+    $html->output_submit_wrapper([$html->generate_submit_button($lang->postranking_save)]);
+    $html->end();
+}
+
 $action = $mybb->get_input('action');
 $id = $mybb->get_input('id', MyBB::INPUT_INT);
 $list_url = 'index.php?module=tools-postranking';
+$deleted_url = 'index.php?module=tools-postranking&action=deleted';
+
+// ---------------------------------------------------------------------------------------------
+// Deleted characters: delete an entry (GET = confirmation, POST = delete)
+// ---------------------------------------------------------------------------------------------
+if ($action === 'deleted_delete') {
+    $entry = postranking_db_get_deleted($id);
+    if ($entry === null) {
+        flash_message($lang->postranking_deleted_error_not_found, 'error');
+        admin_redirect($deleted_url);
+    }
+
+    if ($mybb->get_input('no')) {
+        admin_redirect($deleted_url);
+    }
+
+    if ($mybb->request_method === 'post') {
+        postranking_db_delete_deleted($id);
+        log_admin_action($entry['username'], $id);
+        flash_message($lang->postranking_deleted_removed, 'success');
+        admin_redirect($deleted_url);
+    }
+
+    $page->output_confirm_action(
+        'index.php?module=tools-postranking&amp;action=deleted_delete&amp;id=' . $id,
+        $lang->sprintf($lang->postranking_deleted_confirm_delete, htmlspecialchars_uni($entry['username']))
+    );
+    exit;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Deleted characters: add / edit
+// ---------------------------------------------------------------------------------------------
+if ($action === 'deleted_add' || $action === 'deleted_edit') {
+    $is_edit = ($action === 'deleted_edit');
+    $entry = null;
+    if ($is_edit) {
+        $entry = postranking_db_get_deleted($id);
+        if ($entry === null) {
+            flash_message($lang->postranking_deleted_error_not_found, 'error');
+            admin_redirect($deleted_url);
+        }
+    }
+
+    $errors = [];
+    if ($mybb->request_method === 'post') {
+        $form = [
+            'username' => trim($mybb->get_input('username')),
+            'owner'    => trim($mybb->get_input('owner')),
+        ];
+
+        if ($form['username'] === '') {
+            $errors[] = $lang->postranking_deleted_error_name;
+        } elseif (my_strlen($form['username']) > 120) {
+            $errors[] = $lang->postranking_deleted_error_name_length;
+        } else {
+            $same = postranking_db_get_deleted_by_name($form['username']);
+            if ($same !== null && (!$is_edit || $same['id'] !== $id)) {
+                $errors[] = $lang->sprintf($lang->postranking_deleted_error_duplicate, htmlspecialchars_uni($form['username']));
+            }
+        }
+
+        $owner_uid = 0;
+        if ($form['owner'] !== '') {
+            $owner = get_user_by_username($form['owner'], ['fields' => 'uid']);
+            if (is_array($owner) && !empty($owner['uid'])) {
+                $owner_uid = (int)$owner['uid'];
+            } else {
+                $errors[] = $lang->sprintf($lang->postranking_deleted_error_owner, htmlspecialchars_uni($form['owner']));
+            }
+        }
+
+        if (empty($errors)) {
+            $data = $is_edit ? $entry : [
+                'old_uid'          => 0,
+                'usergroup'        => 0,
+                'additionalgroups' => '',
+                'deleted_at'       => TIME_NOW,
+                'source'           => 'manual',
+            ];
+            $data['username'] = $form['username'];
+            $data['main_uid'] = $owner_uid;
+            $saved_id = postranking_db_save_deleted($data, $is_edit ? $id : 0);
+            log_admin_action($form['username'], $saved_id);
+            flash_message($is_edit ? $lang->postranking_deleted_updated : $lang->postranking_deleted_added, 'success');
+            admin_redirect($deleted_url);
+        }
+    } elseif ($is_edit) {
+        $owner_name = '';
+        if ($entry['main_uid'] > 0) {
+            $owner = get_user($entry['main_uid']);
+            $owner_name = is_array($owner) ? (string)$owner['username'] : '';
+        }
+        $form = ['username' => $entry['username'], 'owner' => $owner_name];
+    } else {
+        // Prefilled from the list of unmapped names.
+        $form = ['username' => trim($mybb->get_input('username')), 'owner' => ''];
+    }
+
+    $page->add_breadcrumb_item($lang->postranking_tab_deleted, 'index.php?module=tools-postranking&amp;action=deleted');
+    $page->add_breadcrumb_item($is_edit ? $lang->postranking_tab_deleted_edit : $lang->postranking_tab_deleted_add);
+    $page->output_header($lang->postranking);
+    postranking_acp_nav_tabs($is_edit ? 'deleted_edit' : 'deleted_add');
+
+    if (!postranking_has_deleted_table()) {
+        $page->output_error($lang->postranking_deleted_error_table);
+        $page->output_footer();
+        exit;
+    }
+    if (!empty($errors)) {
+        $page->output_inline_error($errors);
+    }
+
+    postranking_acp_render_deleted_form(
+        $form,
+        'index.php?module=tools-postranking&amp;action=' . $action . ($is_edit ? '&amp;id=' . $id : ''),
+        $entry
+    );
+    $page->output_footer();
+    exit;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Deleted characters: overview + unmapped names
+// ---------------------------------------------------------------------------------------------
+if ($action === 'deleted') {
+    $page->add_breadcrumb_item($lang->postranking_tab_deleted);
+    $page->output_header($lang->postranking);
+    postranking_acp_nav_tabs('deleted');
+
+    if (!postranking_has_deleted_table()) {
+        $page->output_error($lang->postranking_deleted_error_table);
+        $page->output_footer();
+        exit;
+    }
+
+    $date_format = (string)($mybb->settings['dateformat'] ?? 'd.m.Y');
+    $entries = postranking_db_get_deleted_list();
+    $post_counts = postranking_count_deleted_posts();
+
+    // Owners in one query.
+    $owner_uids = [];
+    foreach ($entries as $entry) {
+        if ($entry['main_uid'] > 0) {
+            $owner_uids[$entry['main_uid']] = $entry['main_uid'];
+        }
+    }
+    $owners = [];
+    if (!empty($owner_uids)) {
+        $query = $db->simple_select('users', 'uid, username', 'uid IN (' . implode(',', $owner_uids) . ')');
+        while ($owner = $db->fetch_array($query)) {
+            $owners[(int)$owner['uid']] = (string)$owner['username'];
+        }
+    }
+
+    $table = new Table();
+    $table->construct_header($lang->postranking_deleted_col_name);
+    $table->construct_header($lang->postranking_deleted_col_owner);
+    $table->construct_header($lang->postranking_deleted_col_posts, ['class' => 'align_center']);
+    $table->construct_header($lang->postranking_deleted_col_source);
+    $table->construct_header($lang->options, ['class' => 'align_center']);
+
+    foreach ($entries as $entry) {
+        $entry_id = (int)$entry['id'];
+        if ($entry['main_uid'] <= 0) {
+            $owner_html = '<em>' . $lang->postranking_deleted_no_owner . '</em>';
+        } elseif (isset($owners[$entry['main_uid']])) {
+            $owner_html = build_profile_link(htmlspecialchars_uni($owners[$entry['main_uid']]), $entry['main_uid']);
+        } else {
+            $owner_html = '<em>' . $lang->sprintf($lang->postranking_deleted_owner_missing, (int)$entry['main_uid']) . '</em>';
+        }
+        $source = $lang->sprintf(
+            $entry['source'] === 'auto' ? $lang->postranking_deleted_info_auto : $lang->postranking_deleted_info_manual,
+            my_date($date_format, $entry['deleted_at'])
+        );
+
+        $table->construct_cell('<strong>' . htmlspecialchars_uni($entry['username']) . '</strong>');
+        $table->construct_cell($owner_html);
+        $table->construct_cell(
+            my_number_format($post_counts[my_strtolower($entry['username'])] ?? 0),
+            ['class' => 'align_center']
+        );
+        $table->construct_cell($source);
+
+        $popup = new PopupMenu('postranking_deleted_' . $entry_id, $lang->options);
+        $popup->add_item($lang->postranking_edit, 'index.php?module=tools-postranking&amp;action=deleted_edit&amp;id=' . $entry_id);
+        $popup->add_item($lang->postranking_delete, 'index.php?module=tools-postranking&amp;action=deleted_delete&amp;id=' . $entry_id);
+        $table->construct_cell($popup->fetch(), ['class' => 'align_center']);
+        $table->construct_row();
+    }
+    if (empty($entries)) {
+        $table->construct_cell($lang->postranking_deleted_none, ['colspan' => 5, 'class' => 'align_center']);
+        $table->construct_row();
+    }
+    $table->output($lang->postranking_deleted_list_title);
+
+    // Names from posts of deleted accounts that are not mapped yet.
+    $table = new Table();
+    $table->construct_header($lang->postranking_deleted_col_name);
+    $table->construct_header($lang->postranking_deleted_col_posts, ['class' => 'align_center']);
+    $table->construct_header($lang->postranking_deleted_col_lastpost);
+    $table->construct_header($lang->options, ['class' => 'align_center']);
+
+    $unmapped = postranking_get_unmapped_names(100);
+    foreach ($unmapped as $item) {
+        $table->construct_cell(htmlspecialchars_uni($item['username']));
+        $table->construct_cell(my_number_format($item['posts']), ['class' => 'align_center']);
+        $table->construct_cell(my_date('relative', $item['lastpost']));
+        $table->construct_cell(
+            '<a href="index.php?module=tools-postranking&amp;action=deleted_add&amp;username='
+            . urlencode($item['username']) . '">' . $lang->postranking_deleted_assign . '</a>',
+            ['class' => 'align_center']
+        );
+        $table->construct_row();
+    }
+    if (empty($unmapped)) {
+        $table->construct_cell($lang->postranking_deleted_unmapped_none, ['colspan' => 4, 'class' => 'align_center']);
+        $table->construct_row();
+    }
+    $table->output($lang->postranking_deleted_unmapped_title);
+    echo '<p class="smalltext">' . $lang->postranking_deleted_unmapped_desc . '</p>';
+
+    $page->output_footer();
+    exit;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Delete (GET = confirmation, POST = delete)

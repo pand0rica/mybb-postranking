@@ -82,6 +82,7 @@ function postranking_normalize_ranking(array $row): array
         'exclude_uids'     => postranking_to_int_list($row['exclude_uids'] ?? ''),
         'count_markup'     => (int)($row['count_markup'] ?? 0),
         'count_whitespace' => (int)($row['count_whitespace'] ?? 1),
+        'include_deleted'  => (int)($row['include_deleted'] ?? 1),
         'view_groups'      => postranking_to_int_list($row['view_groups'] ?? ''),
         'index_limit'      => (int)($row['index_limit'] ?? 0),
         'active'           => (int)($row['active'] ?? 1),
@@ -154,6 +155,10 @@ function postranking_db_save_ranking(array $data, int $id = 0): int
         'active'           => $normalized['active'] ? 1 : 0,
         'disporder'        => $normalized['disporder'],
     ];
+    // Column added in a later migration (activate()); skip it until the plugin was reactivated.
+    if ($db->field_exists('include_deleted', 'postranking_rankings')) {
+        $row['include_deleted'] = $normalized['include_deleted'] ? 1 : 0;
+    }
 
     if ($id > 0) {
         $db->update_query('postranking_rankings', $row, 'id = ' . (int)$id);
@@ -254,14 +259,20 @@ function postranking_has_as_uid(): bool
 }
 
 /**
- * Builds the shared WHERE condition (aliases p = posts, t = threads, u = users).
+ * Builds the shared WHERE condition.
+ *
+ * Existing accounts (default): aliases p = posts, t = threads, u = users.
+ * Deleted characters ($deleted = true): aliases p, t and d = postranking_deleted, joined on
+ * d.username = p.username; only posts with uid = 0 match. The group filter uses the groups stored
+ * at deletion time; entries without stored groups (manual) always pass it.
  *
  * @param array    $ranking Normalized ranking.
  * @param int|null $start   Start timestamp or null.
  * @param int|null $end     End timestamp or null.
+ * @param bool     $deleted Condition for deleted characters instead of existing accounts.
  * @return string Empty string when no forum is selected (= nothing can match).
  */
-function postranking_build_where(array $ranking, ?int $start, ?int $end): string
+function postranking_build_where(array $ranking, ?int $start, ?int $end, bool $deleted = false): string
 {
     $forums = [];
     foreach ((array)($ranking['forums'] ?? []) as $fid) {
@@ -276,9 +287,10 @@ function postranking_build_where(array $ranking, ?int $start, ?int $end): string
     $where = [
         'p.visible = 1',
         't.visible = 1',
-        'p.uid > 0',
+        $deleted ? 'p.uid = 0' : 'p.uid > 0',
         'p.fid IN (' . implode(',', $forums) . ')',
     ];
+    $alias = $deleted ? 'd' : 'u';
 
     if ($start !== null) {
         $where[] = 'p.dateline >= ' . (int)$start;
@@ -294,9 +306,13 @@ function postranking_build_where(array $ranking, ?int $start, ?int $end): string
         foreach ($groups as $gid) {
             $gid = (int)$gid;
             if ($gid > 0) {
-                $conditions[] = 'u.usergroup = ' . $gid;
-                $conditions[] = "CONCAT(',', u.additionalgroups, ',') LIKE '%," . $gid . ",%'";
+                $conditions[] = $alias . '.usergroup = ' . $gid;
+                $conditions[] = "CONCAT(',', " . $alias . ".additionalgroups, ',') LIKE '%," . $gid . ",%'";
             }
+        }
+        if ($deleted) {
+            // Manual entries carry no groups: always counted.
+            $conditions[] = 'd.usergroup = 0';
         }
         $where[] = !empty($conditions) ? '(' . implode(' OR ', $conditions) . ')' : '1 = 0';
     }
@@ -308,7 +324,7 @@ function postranking_build_where(array $ranking, ?int $start, ?int $end): string
         }
     }
     if (!empty($excluded)) {
-        $where[] = 'p.uid NOT IN (' . implode(',', $excluded) . ')';
+        $where[] = ($deleted ? 'd.old_uid' : 'p.uid') . ' NOT IN (' . implode(',', $excluded) . ')';
     }
 
     return implode(' AND ', $where);
@@ -333,8 +349,15 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
         return ['ranking' => $ranking, 'period' => $bounds, 'rows' => []];
     }
 
+    // Deleted characters: posts with uid = 0 whose name is mapped in postranking_deleted.
+    $with_deleted = !empty($ranking['include_deleted']) && postranking_has_deleted_table();
+    $where_deleted = $with_deleted ? postranking_build_where($ranking, $bounds['start'], $bounds['end'], true) : '';
+
     // Self-healing before reading the cache.
     postranking_heal_cache($where);
+    if ($where_deleted !== '') {
+        postranking_heal_cache($where_deleted, true);
+    }
 
     $column = postranking_count_column($ranking);
     $has_as_uid = postranking_has_as_uid();
@@ -364,77 +387,105 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
             'as_uid'       => (int)($row['as_uid'] ?? 0),
             'chars'        => (int)$row['chars'],
             'posts'        => (int)$row['posts'],
+            'deleted'      => false,
         ];
+    }
+
+    if ($where_deleted !== '') {
+        $deleted_query = $db->query(
+            'SELECT d.id, d.username, d.main_uid,
+                    SUM(c.' . $column . ') AS chars, COUNT(*) AS posts
+             FROM ' . TABLE_PREFIX . 'posts p
+             INNER JOIN ' . TABLE_PREFIX . 'threads t ON (t.tid = p.tid)
+             INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (d.username = p.username)
+             INNER JOIN ' . TABLE_PREFIX . 'postranking_chars c ON (c.pid = p.pid)
+             WHERE ' . $where_deleted . '
+             GROUP BY d.id, d.username, d.main_uid'
+        );
+        while ($row = $db->fetch_array($deleted_query)) {
+            $writers[] = [
+                'uid'          => 0,
+                'deleted_id'   => (int)$row['id'],
+                'username'     => (string)$row['username'],
+                'usergroup'    => 0,
+                'displaygroup' => 0,
+                'as_uid'       => (int)$row['main_uid'],
+                'chars'        => (int)$row['chars'],
+                'posts'        => (int)$row['posts'],
+                'deleted'      => true,
+            ];
+        }
     }
 
     if (!$player_mode) {
         foreach ($writers as $writer) {
-            $rows[] = [
-                'uid'          => $writer['uid'],
-                'username'     => $writer['username'],
-                'usergroup'    => $writer['usergroup'],
-                'displaygroup' => $writer['displaygroup'],
-                'chars'        => $writer['chars'],
-                'posts'        => $writer['posts'],
-                'charas'       => [],
-            ];
+            $rows[] = postranking_writer_to_row($writer);
         }
     } else {
-        // Group the writing accounts by their main account.
+        // Group the writing accounts by their main account (string keys: u<uid> / d<entry id>).
         $groups = [];
         foreach ($writers as $writer) {
-            $main_uid = $writer['as_uid'] > 0 ? $writer['as_uid'] : $writer['uid'];
-            if (!isset($groups[$main_uid])) {
-                $groups[$main_uid] = ['chars' => 0, 'posts' => 0, 'charas' => []];
+            if ($writer['as_uid'] > 0) {
+                $key = 'u' . $writer['as_uid'];
+            } elseif ($writer['deleted']) {
+                $key = 'd' . $writer['deleted_id'];
+            } else {
+                $key = 'u' . $writer['uid'];
             }
-            $groups[$main_uid]['chars'] += $writer['chars'];
-            $groups[$main_uid]['posts'] += $writer['posts'];
-            $groups[$main_uid]['charas'][] = [
-                'uid'          => $writer['uid'],
-                'username'     => $writer['username'],
-                'usergroup'    => $writer['usergroup'],
-                'displaygroup' => $writer['displaygroup'],
-                'chars'        => $writer['chars'],
-                'posts'        => $writer['posts'],
-            ];
+            if (!isset($groups[$key])) {
+                $groups[$key] = ['chars' => 0, 'posts' => 0, 'charas' => []];
+            }
+            $groups[$key]['chars'] += $writer['chars'];
+            $groups[$key]['posts'] += $writer['posts'];
+            $groups[$key]['charas'][] = postranking_writer_to_row($writer);
         }
 
         // Load the main account data.
+        $main_uids = [];
+        foreach (array_keys($groups) as $key) {
+            if ($key[0] === 'u') {
+                $main_uids[] = (int)substr($key, 1);
+            }
+        }
         $mains = [];
-        if (!empty($groups)) {
+        if (!empty($main_uids)) {
             $main_query = $db->simple_select(
                 'users',
                 'uid, username, usergroup, displaygroup',
-                'uid IN (' . implode(',', array_map('intval', array_keys($groups))) . ')'
+                'uid IN (' . implode(',', $main_uids) . ')'
             );
             while ($main = $db->fetch_array($main_query)) {
                 $mains[(int)$main['uid']] = $main;
             }
         }
 
-        foreach ($groups as $main_uid => $group) {
+        foreach ($groups as $key => $group) {
             usort($group['charas'], 'postranking_compare_rows');
-            if (isset($mains[$main_uid])) {
+            $main_uid = ($key[0] === 'u') ? (int)substr($key, 1) : 0;
+            if ($main_uid > 0 && isset($mains[$main_uid])) {
                 $main = $mains[$main_uid];
-                $name = (string)$main['username'];
-                $usergroup = (int)$main['usergroup'];
-                $displaygroup = (int)$main['displaygroup'];
+                $row = [
+                    'uid'          => $main_uid,
+                    'username'     => (string)$main['username'],
+                    'usergroup'    => (int)$main['usergroup'],
+                    'displaygroup' => (int)$main['displaygroup'],
+                    'deleted'      => false,
+                ];
             } else {
-                // Main account is gone: show the strongest writing account instead.
-                $name = $group['charas'][0]['username'];
-                $usergroup = $group['charas'][0]['usergroup'];
-                $displaygroup = $group['charas'][0]['displaygroup'];
-                $main_uid = $group['charas'][0]['uid'];
+                // Main account is gone (or unknown): show the strongest writing account instead.
+                $first = $group['charas'][0];
+                $row = [
+                    'uid'          => $first['uid'],
+                    'username'     => $first['username'],
+                    'usergroup'    => $first['usergroup'],
+                    'displaygroup' => $first['displaygroup'],
+                    'deleted'      => $first['deleted'],
+                ];
             }
-            $rows[] = [
-                'uid'          => (int)$main_uid,
-                'username'     => $name,
-                'usergroup'    => $usergroup,
-                'displaygroup' => $displaygroup,
-                'chars'        => $group['chars'],
-                'posts'        => $group['posts'],
-                'charas'       => $group['charas'],
-            ];
+            $row['chars'] = $group['chars'];
+            $row['posts'] = $group['posts'];
+            $row['charas'] = $group['charas'];
+            $rows[] = $row;
         }
     }
 
@@ -467,6 +518,26 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
     $rows = is_array($rows) ? array_values($rows) : [];
 
     return ['ranking' => $ranking, 'period' => $bounds, 'rows' => $rows];
+}
+
+/**
+ * Ranking row of a single writing account (existing or deleted character).
+ *
+ * @param array $writer Writer from the aggregation queries.
+ * @return array uid, username, usergroup, displaygroup, chars, posts, deleted, charas
+ */
+function postranking_writer_to_row(array $writer): array
+{
+    return [
+        'uid'          => (int)$writer['uid'],
+        'username'     => (string)$writer['username'],
+        'usergroup'    => (int)$writer['usergroup'],
+        'displaygroup' => (int)$writer['displaygroup'],
+        'chars'        => (int)$writer['chars'],
+        'posts'        => (int)$writer['posts'],
+        'deleted'      => !empty($writer['deleted']),
+        'charas'       => [],
+    ];
 }
 
 /**
