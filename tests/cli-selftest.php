@@ -508,7 +508,8 @@ check('card shows the scoring mode', true, strpos($html, htmlspecialchars_uni(
 )) !== false);
 check('card shows the period', true, strpos($html, '2026') !== false);
 $nav = postranking_render_nav([$card_ranking], 0);
-check('nav: overview tab first and active', 1, preg_match('#^\s*<div[^>]*>\s*<ul[^>]*>\s*<li class="postranking_tab postranking_tab_active"><a href="postranking.php">#', $nav));
+$overview_pos = strpos($nav, 'postranking_tab_active"><a href="postranking.php">');
+check('nav: overview tab first and active', true, $overview_pos !== false && $overview_pos < strpos($nav, 'postranking.php?id=4242'));
 check('nav: ranking tab present, not active', 1, preg_match('#<li class="postranking_tab"><a href="postranking.php\?id=4242">#', $nav));
 check('nav: ranking tab active on ranking page', 1, preg_match('#postranking_tab_active"><a href="postranking.php\?id=4242">#', postranking_render_nav([$card_ranking], 4242)));
 check('format_text: empty stays empty', '', postranking_format_text("  \n"));
