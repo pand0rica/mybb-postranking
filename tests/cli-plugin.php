@@ -106,6 +106,17 @@ if ($cmd === 'install') {
     }
     postranking_cli_set_active(false);
     echo "deactivated + uninstalled\n";
+} elseif ($cmd === 'cycle') {
+    // deactivate -> activate must keep individual setting values (settings belong to install/uninstall).
+    $db->update_query('settings', ['value' => '77'], "name = 'postranking_perpage'");
+    rebuild_settings();
+    postranking_deactivate();
+    postranking_activate();
+    postranking_cli_set_active(true);
+    $value = (string)$db->fetch_field($db->simple_select('settings', 'value', "name = 'postranking_perpage'"), 'value');
+    echo 'setting kept after deactivate/activate: ' . ($value === '77' ? 'yes' : 'NO (' . $value . ')') . PHP_EOL;
+    $db->update_query('settings', ['value' => '50'], "name = 'postranking_perpage'");
+    rebuild_settings();
 } elseif ($cmd === 'activate') {
     postranking_activate();
     postranking_cli_set_active(true);

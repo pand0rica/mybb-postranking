@@ -133,7 +133,7 @@ Alle Kit-Pfade relativ zu `<Dev-Kit>`.
   nicht sichtbare `id` (→ Keine-Berechtigung-Seite) – `standards/testing.md` §5; Index zeigt Widget nur bei `index_limit > 0`.
 
 ## Schritt 9 – ACP-Modul
-- [ ] **Ziel:** Modul laut `PROJECT_CONTEXT.md` „ACP-Modul“: Tabs (`postranking_acp_nav_tabs()`), Liste mit
+- [x] **Ziel:** Modul laut `PROJECT_CONTEXT.md` „ACP-Modul“: Tabs (`postranking_acp_nav_tabs()`), Liste mit
       `PopupMenu`, Hinzufügen/Bearbeiten mit `Form`/`FormContainer` (inkl. `generate_forum_select` multiple,
       `generate_group_select` multiple, `generate_date_select`, Usernamen-Ausschluss mit Auflösung, Hinweis bei
       fehlendem `as_uid`), Löschen über `output_confirm_action()`, Cache-Neuaufbau batchweise mit
@@ -144,7 +144,7 @@ Alle Kit-Pfade relativ zu `<Dev-Kit>`.
 - **Abnahme:** `php -l`; Methoden-Abgleich gegen ein Referenzmodul; **manueller Klicktest an Nutzer\*in übergeben** (`standards/testing.md` §8): Rangliste anlegen (jeder Zeitraum-Typ), bearbeiten, Validierungsfehler (keine Foren, unbekannter Username, Start > Ende), löschen, Cache neu aufbauen.
 
 ## Schritt 10 – Sprachdateien
-- [ ] **Ziel:** alle genutzten Keys `postranking_*` definieren, Frontend- und Admin-Set strikt getrennt;
+- [x] **Ziel:** alle genutzten Keys `postranking_*` definieren, Frontend- und Admin-Set strikt getrennt;
       englisch + deutsch_du; geschlechtergerecht (`standards/conventions.md` §10). Settings-Titel/-Beschreibungen
       in der Admin-Sprachdatei (`setting_postranking_*`, `setting_group_postranking*`).
 - **Dateien:** `inc/languages/english/postranking.lang.php`, `inc/languages/english/admin/postranking.lang.php`,
@@ -153,7 +153,7 @@ Alle Kit-Pfade relativ zu `<Dev-Kit>`.
 - **Abnahme:** `scripts/lang_check.py` ohne fehlende Keys.
 
 ## Schritt 11 – Selbsttests finalisieren
-- [ ] **Ziel:** `tests/cli-plugin.php` (Lifecycle inkl. Index-Injection-Rückbau) und `tests/cli-selftest.php`
+- [x] **Ziel:** `tests/cli-plugin.php` (Lifecycle inkl. Index-Injection-Rückbau) und `tests/cli-selftest.php`
       (Zählung Schritt 4, Zeitraum Schritt 5, Aggregation Schritt 6).
 - **Vorlage:** `standards/testing.md` §3, §4, §7
 - **Abnahme:** Lifecycle grün, Selbsttest 0 failed, keine Fixture-Reste.
