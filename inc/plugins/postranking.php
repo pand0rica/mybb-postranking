@@ -226,6 +226,14 @@ function postranking_install_settings(): void
             'value'       => '',
             'disporder'   => 5,
         ],
+        [
+            'name'        => 'postranking_stats_since',
+            'title'       => 'Fixed forum start',
+            'description' => 'Date shown as "Together since" in the overall statistics, as YYYY-MM-DD or YYYY-MM (shows only month and year). Leave empty to use the date of the first post in the statistics forums.',
+            'optionscode' => 'text',
+            'value'       => '',
+            'disporder'   => 6,
+        ],
     ];
 
     foreach ($settings as $setting) {

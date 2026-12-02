@@ -104,6 +104,7 @@ Angelegt in `install()`, entfernt in `uninstall()` (nicht in activate/deactivate
 | `postranking_perpage` | numeric | Einträge pro Seite auf `postranking.php`, `0` = alle (Default 50); Pagination per `multipage()` |
 | `postranking_stats` | yesno | Gesamtstatistik auf der Startseite (Default Ja) |
 | `postranking_stats_forums` | forumselect | Foren der Gesamtstatistik; nichts gewählt = Foren aller aktiven Ranglisten, `-1` = alle Foren |
+| `postranking_stats_since` | text | Fester Forenbeginn für „Gemeinsam seit“ (`JJJJ-MM-TT` oder `JJJJ-MM` = nur Monat + Jahr); leer/ungültig = Datum des ersten Beitrags in den Statistik-Foren |
 | `postranking_intro` | textarea | Erklärtext der Startseite (MyCode, kein HTML); leer = mitgelieferter Text `postranking_intro_default` aus der Sprachdatei |
 
 Alle übrigen Optionen sind **pro Rangliste** in `postranking_rankings` gespeichert.
