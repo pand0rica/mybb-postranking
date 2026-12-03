@@ -130,6 +130,7 @@ function postranking_migrate(): void
     }
     postranking_create_deleted_table();
     postranking_migrate_deleted_player_name();
+    postranking_migrate_deleted_periods();
 
     // Word count for the overall statistics. NULL = not counted yet; filled step by step by the
     // statistics and completely by the ACP cache rebuild.

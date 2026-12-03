@@ -5,7 +5,7 @@
 define('IN_MYBB', 1);
 define('THIS_SCRIPT', 'postranking.php');
 
-$templatelist = 'postranking_page,postranking_summary,postranking_overview,postranking_overview_card,postranking_stats,postranking_stats_tile,postranking_stats_number,postranking_nav,postranking_nav_item,postranking_period_select,postranking_table,'
+$templatelist = 'postranking_page,postranking_summary,postranking_overview,postranking_stats,postranking_stats_tile,postranking_stats_number,postranking_nav,postranking_nav_item,postranking_period_select,postranking_table,'
     . 'postranking_row,postranking_row_charas,postranking_row_alias,postranking_bar_segment,postranking_chara_item,'
     . 'postranking_deleted_badge,postranking_empty,multipage,multipage_end,multipage_jump_page,'
     . 'multipage_nextpage,multipage_page,multipage_page_current,multipage_page_link_current,multipage_prevpage,multipage_start';
@@ -30,11 +30,10 @@ if (empty($visible)) {
 
 $id = $mybb->get_input('id', MyBB::INPUT_INT);
 
-// Start page: explanation (ACP setting, built-in text as fallback) and one card per ranking.
+// Start page: explanation (ACP setting, built-in text as fallback) and overall statistics; the rankings are in the tab bar.
 if ($id <= 0) {
     $intro_text = trim((string)($mybb->settings['postranking_intro'] ?? ''));
     $postranking_intro = postranking_format_text($intro_text !== '' ? $intro_text : $lang->postranking_intro_default);
-    $postranking_cards = postranking_render_cards($visible);
     $postranking_stats = postranking_render_stats();
     $postranking_nav = postranking_render_nav($visible, 0);
     $page_title = htmlspecialchars_uni($lang->postranking_title);

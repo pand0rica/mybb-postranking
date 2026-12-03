@@ -409,9 +409,7 @@ function postranking_acp_render_form(array $form, string $url, string $button): 
     $container->output_row(
         $lang->postranking_form_groups,
         $lang->postranking_form_groups_desc,
-        $html->generate_check_box('groups_all', 1, $lang->postranking_form_all_groups, ['checked' => $form['groups_all']])
-        . '<br /><br />'
-        . $html->generate_group_select('groups[]', $form['groups'], ['multiple' => true, 'size' => 8, 'id' => 'groups'])
+        postranking_acp_group_choice($html, 'groups_all', 'groups', (bool)$form['groups_all'], $form['groups'])
     );
 
     $container->output_row(
@@ -440,9 +438,7 @@ function postranking_acp_render_form(array $form, string $url, string $button): 
     $container->output_row(
         $lang->postranking_form_view_groups,
         $lang->postranking_form_view_groups_desc,
-        $html->generate_check_box('view_all', 1, $lang->postranking_form_all_groups, ['checked' => $form['view_all']])
-        . '<br /><br />'
-        . $html->generate_group_select('view_groups[]', $form['view_groups'], ['multiple' => true, 'size' => 8, 'id' => 'view_groups'])
+        postranking_acp_group_choice($html, 'view_all', 'view_groups', (bool)$form['view_all'], $form['view_groups'])
     );
 
     $container->output_row(
@@ -468,12 +464,142 @@ function postranking_acp_render_form(array $form, string $url, string $button): 
     $buttons = [$html->generate_submit_button($button)];
     $html->output_submit_wrapper($buttons);
     $html->end();
+
+    // Show the group list only while "selected groups" is chosen (like MyBB's groupselect setting).
+    echo '<script type="text/javascript">'
+        . 'jQuery(function ($) {'
+        . 'function postrankingToggle(name) {'
+        . 'var all = $("input[name=\'" + name + "\']:checked").val() !== "0";'
+        . '$("#" + name + "_custom").toggle(!all);'
+        . '}'
+        . '$("input.postranking_groupmode").on("change", function () { postrankingToggle(this.name); });'
+        . 'postrankingToggle("groups_all");'
+        . 'postrankingToggle("view_all");'
+        . '});'
+        . '</script>';
+}
+
+/**
+ * Group choice in the style of MyBB's "groupselect" setting: "all groups" or "selected groups"
+ * with a multi-select that is only shown for the latter. Submits $mode_name = 1 / 0 and $list_name[].
+ *
+ * @param Form   $html      Current form.
+ * @param string $mode_name Radio name (1 = all groups, 0 = selection).
+ * @param string $list_name Name of the group list (without []).
+ * @param bool   $all       All groups chosen.
+ * @param array  $selected  Selected group ids.
+ * @return string HTML
+ */
+function postranking_acp_group_choice(Form $html, string $mode_name, string $list_name, bool $all, array $selected): string
+{
+    global $lang;
+
+    $radio = function (string $value, string $label, bool $checked) use ($mode_name): string {
+        $id = $mode_name . '_' . ($value === '1' ? 'all' : 'select');
+
+        return '<dt><label for="' . $id . '"><input type="radio" name="' . $mode_name . '" value="' . $value . '" id="' . $id . '"'
+            . ' class="radio_input postranking_groupmode"' . ($checked ? ' checked="checked"' : '') . ' /> <strong>'
+            . $label . '</strong></label></dt>';
+    };
+
+    return '<dl class="postranking_groupselect">'
+        . $radio('1', $lang->postranking_form_all_groups, $all)
+        . $radio('0', $lang->postranking_form_select_groups, !$all)
+        . '<dd id="' . $mode_name . '_custom"><br />'
+        . $html->generate_group_select($list_name . '[]', $selected, ['multiple' => true, 'size' => 8, 'id' => $list_name])
+        . '<br /><small>' . $lang->postranking_form_select_groups_hint . '</small>'
+        . '</dd>'
+        . '</dl>';
+}
+
+/**
+ * Date of a post period bound for the form (Y-m-d, UTC), '' for 0 (open).
+ *
+ * @param int  $timestamp     Bound.
+ * @param bool $inclusive_end True for post_to: the stored bound is exclusive, the form shows the last day.
+ * @return string
+ */
+function postranking_acp_period_date(int $timestamp, bool $inclusive_end = false): string
+{
+    if ($timestamp <= 0) {
+        return '';
+    }
+
+    return gmdate('Y-m-d', $inclusive_end ? $timestamp - 1 : $timestamp);
+}
+
+/**
+ * Parses a period date from the form (YYYY-MM-DD).
+ *
+ * @param string $value         Input.
+ * @param bool   $inclusive_end True for "until": returns the start of the following day (exclusive bound).
+ * @return int|null Timestamp, 0 for empty input, null if invalid.
+ */
+function postranking_acp_parse_period_date(string $value, bool $inclusive_end = false): ?int
+{
+    $value = trim($value);
+    if ($value === '') {
+        return 0;
+    }
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $match) || !checkdate((int)$match[2], (int)$match[3], (int)$match[1])) {
+        return null;
+    }
+    $timestamp = gmmktime(0, 0, 0, (int)$match[2], (int)$match[3], (int)$match[1]);
+
+    return $inclusive_end ? $timestamp + 86400 : $timestamp;
+}
+
+/**
+ * Period of an entry for lists ("all posts", "from ...", "until ...", "... - ...").
+ *
+ * @param array $entry Normalized entry.
+ * @return string HTML-safe text.
+ */
+function postranking_acp_period_label(array $entry): string
+{
+    global $lang;
+
+    $from = postranking_acp_period_date($entry['post_from']);
+    $to = postranking_acp_period_date($entry['post_to'], true);
+    if ($from === '' && $to === '') {
+        return $lang->postranking_deleted_period_all;
+    }
+    if ($to === '') {
+        return $lang->sprintf($lang->postranking_deleted_period_from, $from);
+    }
+    if ($from === '') {
+        return $lang->sprintf($lang->postranking_deleted_period_until, $to);
+    }
+
+    return $from . ' – ' . $to;
+}
+
+/**
+ * Text for the source of an entry (automatically / restored / by hand) with date.
+ *
+ * @param array $entry Normalized entry.
+ * @return string
+ */
+function postranking_acp_source_label(array $entry): string
+{
+    global $lang, $mybb;
+
+    $texts = [
+        'auto'   => $lang->postranking_deleted_info_auto,
+        'tool'   => $lang->postranking_deleted_info_tool,
+        'manual' => $lang->postranking_deleted_info_manual,
+    ];
+
+    return $lang->sprintf(
+        $texts[$entry['source']] ?? $texts['manual'],
+        my_date((string)($mybb->settings['dateformat'] ?? 'd.m.Y'), $entry['deleted_at'])
+    );
 }
 
 /**
  * Renders the add / edit form for a deleted character.
  *
- * @param array      $form   username, owner (user name of the main account), player_name.
+ * @param array      $form   username, owner (user name of the main account), player_name, post_from, post_to (Y-m-d).
  * @param string     $url    Form action URL (HTML escaped).
  * @param array|null $entry  Stored entry when editing (for the read-only info row).
  */
@@ -504,13 +630,18 @@ function postranking_acp_render_deleted_form(array $form, string $url, ?array $e
             'player_name'
         );
     }
+    if (postranking_has_deleted_periods()) {
+        $container->output_row(
+            $lang->postranking_deleted_form_period,
+            $lang->postranking_deleted_form_period_desc,
+            $html->generate_text_box('post_from', $form['post_from'], ['id' => 'post_from', 'style' => 'width: 8em']) . ' – '
+                . $html->generate_text_box('post_to', $form['post_to'], ['id' => 'post_to', 'style' => 'width: 8em']),
+            'post_from'
+        );
+    }
 
     if ($entry !== null) {
-        $date_format = (string)($mybb->settings['dateformat'] ?? 'd.m.Y');
-        $info = $lang->sprintf(
-            $entry['source'] === 'auto' ? $lang->postranking_deleted_info_auto : $lang->postranking_deleted_info_manual,
-            my_date($date_format, $entry['deleted_at'])
-        );
+        $info = postranking_acp_source_label($entry);
         if ($entry['old_uid'] > 0) {
             $info .= '<br />' . $lang->sprintf($lang->postranking_deleted_info_old_uid, (int)$entry['old_uid']);
         }
@@ -575,7 +706,23 @@ if ($action === 'deleted_add' || $action === 'deleted_edit') {
             'username' => trim($mybb->get_input('username')),
             'owner'    => trim($mybb->get_input('owner')),
             'player_name' => trim($mybb->get_input('player_name')),
+            'post_from'   => trim($mybb->get_input('post_from')),
+            'post_to'     => trim($mybb->get_input('post_to')),
         ];
+        $post_from = postranking_acp_parse_period_date($form['post_from']);
+        $post_to = postranking_acp_parse_period_date($form['post_to'], true);
+        // Unchanged dates keep the exact stored bounds (entries restored by the tool use exact times).
+        if ($is_edit && $form['post_from'] === postranking_acp_period_date($entry['post_from'])) {
+            $post_from = $entry['post_from'];
+        }
+        if ($is_edit && $form['post_to'] === postranking_acp_period_date($entry['post_to'], true)) {
+            $post_to = $entry['post_to'];
+        }
+        if ($post_from === null || $post_to === null) {
+            $errors[] = $lang->postranking_deleted_error_period_date;
+        } elseif ($post_to > 0 && $post_to <= $post_from) {
+            $errors[] = $lang->postranking_deleted_error_period_order;
+        }
         if (my_strlen($form['player_name']) > 120) {
             $form['player_name'] = my_substr($form['player_name'], 0, 120);
         }
@@ -585,9 +732,17 @@ if ($action === 'deleted_add' || $action === 'deleted_edit') {
         } elseif (my_strlen($form['username']) > 120) {
             $errors[] = $lang->postranking_deleted_error_name_length;
         } else {
-            $same = postranking_db_get_deleted_by_name($form['username']);
-            if ($same !== null && (!$is_edit || $same['id'] !== $id)) {
-                $errors[] = $lang->sprintf($lang->postranking_deleted_error_duplicate, htmlspecialchars_uni($form['username']));
+            // The same name may have several entries, but their periods must not overlap.
+            $from = (int)($post_from ?? 0);
+            $to = (int)($post_to ?? 0);
+            foreach (postranking_db_get_deleted_entries_by_name($form['username']) as $same) {
+                if ($is_edit && $same['id'] === $id) {
+                    continue;
+                }
+                if (($same['post_to'] === 0 || $from < $same['post_to']) && ($to === 0 || $same['post_from'] < $to)) {
+                    $errors[] = $lang->sprintf($lang->postranking_deleted_error_duplicate, htmlspecialchars_uni($form['username']));
+                    break;
+                }
             }
         }
 
@@ -616,6 +771,8 @@ if ($action === 'deleted_add' || $action === 'deleted_edit') {
             }
             $data['main_uid'] = $owner_uid;
             $data['player_name'] = $form['player_name'];
+            $data['post_from'] = (int)$post_from;
+            $data['post_to'] = (int)$post_to;
             $saved_id = postranking_db_save_deleted($data, $is_edit ? $id : 0);
             log_admin_action($form['username'], $saved_id);
             flash_message($is_edit ? $lang->postranking_deleted_updated : $lang->postranking_deleted_added, 'success');
@@ -627,10 +784,16 @@ if ($action === 'deleted_add' || $action === 'deleted_edit') {
             $owner = get_user($entry['main_uid']);
             $owner_name = is_array($owner) ? (string)$owner['username'] : '';
         }
-        $form = ['username' => $entry['username'], 'owner' => $owner_name, 'player_name' => $entry['player_name']];
+        $form = [
+            'username'    => $entry['username'],
+            'owner'       => $owner_name,
+            'player_name' => $entry['player_name'],
+            'post_from'   => postranking_acp_period_date($entry['post_from']),
+            'post_to'     => postranking_acp_period_date($entry['post_to'], true),
+        ];
     } else {
         // Prefilled from the list of unmapped names.
-        $form = ['username' => trim($mybb->get_input('username')), 'owner' => '', 'player_name' => ''];
+        $form = ['username' => trim($mybb->get_input('username')), 'owner' => '', 'player_name' => '', 'post_from' => '', 'post_to' => ''];
     }
 
     $page->add_breadcrumb_item($lang->postranking_tab_deleted, 'index.php?module=tools-postranking&amp;action=deleted');
@@ -693,6 +856,7 @@ if ($action === 'deleted') {
     $table->construct_header($lang->postranking_deleted_col_name);
     $table->construct_header($lang->postranking_deleted_col_owner);
     $table->construct_header($lang->postranking_deleted_col_player);
+    $table->construct_header($lang->postranking_deleted_col_period);
     $table->construct_header($lang->postranking_deleted_col_posts, ['class' => 'align_center']);
     $table->construct_header($lang->postranking_deleted_col_source);
     $table->construct_header($lang->options, ['class' => 'align_center']);
@@ -706,16 +870,14 @@ if ($action === 'deleted') {
         } else {
             $owner_html = '<em>' . $lang->sprintf($lang->postranking_deleted_owner_missing, (int)$entry['main_uid']) . '</em>';
         }
-        $source = $lang->sprintf(
-            $entry['source'] === 'auto' ? $lang->postranking_deleted_info_auto : $lang->postranking_deleted_info_manual,
-            my_date($date_format, $entry['deleted_at'])
-        );
+        $source = postranking_acp_source_label($entry);
 
         $table->construct_cell('<strong>' . htmlspecialchars_uni($entry['username']) . '</strong>');
         $table->construct_cell($owner_html);
         $table->construct_cell($entry['player_name'] !== '' ? htmlspecialchars_uni($entry['player_name']) : '-');
+        $table->construct_cell(postranking_acp_period_label($entry));
         $table->construct_cell(
-            my_number_format($post_counts[my_strtolower($entry['username'])] ?? 0),
+            my_number_format($post_counts[$entry['id']] ?? 0),
             ['class' => 'align_center']
         );
         $table->construct_cell($source);
@@ -727,7 +889,7 @@ if ($action === 'deleted') {
         $table->construct_row();
     }
     if (empty($entries)) {
-        $table->construct_cell($lang->postranking_deleted_none, ['colspan' => 6, 'class' => 'align_center']);
+        $table->construct_cell($lang->postranking_deleted_none, ['colspan' => 7, 'class' => 'align_center']);
         $table->construct_row();
     }
     $table->output($lang->postranking_deleted_list_title);

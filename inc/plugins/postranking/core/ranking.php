@@ -263,7 +263,7 @@ function postranking_has_as_uid(): bool
  *
  * Existing accounts (default): aliases p = posts, t = threads, u = users.
  * Deleted characters ($deleted = true): aliases p, t and d = postranking_deleted, joined on
- * d.username = p.username; only posts with uid = 0 match. The group filter uses the groups stored
+ * name and post period (postranking_deleted_join()); only posts with uid = 0 match. The group filter uses the groups stored
  * at deletion time; entries without stored groups (manual) always pass it.
  *
  * @param array    $ranking Normalized ranking.
@@ -403,7 +403,7 @@ function postranking_aggregate_ranking(array $ranking, string $period = ''): arr
                     SUM(c.' . $column . ') AS chars, COUNT(*) AS posts' . $words_select . '
              FROM ' . TABLE_PREFIX . 'posts p
              INNER JOIN ' . TABLE_PREFIX . 'threads t ON (t.tid = p.tid)
-             INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (d.username = p.username)
+             INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (' . postranking_deleted_join() . ')
              INNER JOIN ' . TABLE_PREFIX . 'postranking_chars c ON (c.pid = p.pid)
              WHERE ' . $where_deleted . '
              GROUP BY d.id, d.username, d.main_uid, d.old_uid' . $player_column

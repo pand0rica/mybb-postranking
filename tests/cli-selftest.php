@@ -533,17 +533,8 @@ postranking_db_delete_ranking($id);
 echo "\n[start page]\n";
 $lang->load('postranking');
 $card_ranking = postranking_normalize_ranking(array_merge($base, [
-    'id' => 4242, 'title' => 'SELFTEST <b>Card</b>', 'description' => '[b]bold[/b] <i>html</i>', 'mode' => 'player',
+    'id' => 4242, 'title' => 'SELFTEST <b>Card</b>', 'mode' => 'player',
 ]));
-$html = postranking_render_cards([$card_ranking]);
-check('card links to its ranking', true, strpos($html, 'postranking.php?id=4242') !== false);
-check('card title escaped', true, strpos($html, 'SELFTEST &lt;b&gt;Card&lt;/b&gt;') !== false);
-check('card description: MyCode parsed', true, strpos($html, 'mycode_b') !== false);
-check('card description: HTML not rendered', false, strpos($html, '<i>html</i>') !== false);
-check('card shows the scoring mode', true, strpos($html, htmlspecialchars_uni(
-    postranking_has_as_uid() ? $lang->postranking_mode_player : $lang->postranking_mode_chara
-)) !== false);
-check('card shows the period', true, strpos($html, '2026') !== false);
 $nav = postranking_render_nav([$card_ranking], 0);
 $overview_pos = strpos($nav, 'postranking_tab_active"><a href="postranking.php">');
 check('nav: overview tab first and active', true, $overview_pos !== false && $overview_pos < strpos($nav, 'postranking.php?id=4242'));

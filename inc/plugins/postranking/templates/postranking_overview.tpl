@@ -17,9 +17,6 @@
 </table>
 <br />
 {$postranking_stats}
-<div class="postranking_cards h4w-grid">
-{$postranking_cards}
-</div>
 </div>
 {$footer}
 </body>

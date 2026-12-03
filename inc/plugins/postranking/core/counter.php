@@ -204,7 +204,7 @@ function postranking_heal_cache(string $where, bool $deleted = false): int
     global $db;
 
     $join = $deleted
-        ? 'INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (d.username = p.username)'
+        ? 'INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (' . postranking_deleted_join() . ')'
         : 'INNER JOIN ' . TABLE_PREFIX . 'users u ON (u.uid = p.uid)';
 
     $pids = [];
@@ -251,7 +251,7 @@ function postranking_heal_words(string $where, bool $deleted = false, int $limit
     }
 
     $join = $deleted
-        ? 'INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (d.username = p.username)'
+        ? 'INNER JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (' . postranking_deleted_join() . ')'
         : 'INNER JOIN ' . TABLE_PREFIX . 'users u ON (u.uid = p.uid)';
 
     $pids = [];

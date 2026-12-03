@@ -1,1 +1,1 @@
-<div class="postranking_stats_tile"><strong class="postranking_stats_num">{$stat_value}</strong><span class="postranking_stats_label">{$stat_label}</span></div>
+<div class="postranking_stats_tile"><dt class="postranking_stats_label">{$stat_label}</dt><dd class="postranking_stats_num">{$stat_value}</dd></div>
