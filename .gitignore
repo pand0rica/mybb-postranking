@@ -1,5 +1,3 @@
-# Nach .gitignore im Plugin-Repo kopieren.
-
 # Sensible / lokale Dateien – niemals committen
 .vscode/sftp.json
 *.sql
@@ -19,6 +17,5 @@ Thumbs.db
 # Upload-/Runtime-Verzeichnisse (falls vom Plugin genutzt)
 uploads/
 
-# Local editor config and forum post (not code)
+# Local editor config
 .vscode/
-PLUGIN_POST.html
