@@ -61,7 +61,7 @@ function postranking_info(): array
     return [
         'name'          => 'Posting Ranking',
         'description'   => 'Rankings of how many characters accounts wrote in selected forums, per character or per person.',
-        'website'       => 'https://github.com/pand0rica/postranking',
+        'website'       => 'https://github.com/pand0rica/mybb-postranking',
         'author'        => 'pand0rica',
         'authorsite'    => 'https://github.com/pand0rica',
         'version'       => '1.0.0',
