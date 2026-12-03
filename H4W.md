@@ -32,12 +32,13 @@ against inline colors and widths; colors still come from the tokens above.
 
 Restores owner (`main_uid`), player name (`player_name`) and post period (`post_from` / `post_to`) of
 characters deleted before the plugin captured deletions, from everything the board still knows. Not
-part of the plugin upload; run it via CLI from the MyBB root or a sub directory. Default is a dry
+part of the plugin upload and **not in the repository** (it holds board-specific names): it stays
+local, `.gitignore` lists it. Run it via CLI from the MyBB root or a sub directory. Default is a dry
 run, `--write` applies. `--field=N` picks the player name profile field (default: setting
 `postranking_player_field`), `--person-gap=N` the months without activity after which the same
 player name counts as another person (default 12), `--all-forums` also handles names without posts
 in a ranking forum, `--no-sheets` ignores the character sheets. `--corrections=FILE` reads known assignments
-(default: `tools/map-deleted-characters.corrections.txt`, kept out of git via `.git/info/exclude`
+(default: `tools/map-deleted-characters.corrections.txt`, kept out of git via `.gitignore`
 because it holds player names). One per line: `Name [YYYY-MM-DD] -> #uid` (owner) or
 `Name [YYYY-MM-DD] -> Player`; the optional date picks the period containing it. Corrections win
 over everything, also over owners of kept entries. A player name with years ("Player A (2018)") is
