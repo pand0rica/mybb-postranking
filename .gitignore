@@ -22,3 +22,7 @@ uploads/
 
 # The forum post is versioned with README and CHANGELOG (overrides a global ignore rule)
 !PLUGIN_POST.html
+
+# One-off restore tool for the h4w board (holds board-specific names, stays local)
+tools/map-deleted-characters.php
+tools/map-deleted-characters.corrections.txt
