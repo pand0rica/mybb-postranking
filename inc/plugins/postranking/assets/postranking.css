@@ -45,6 +45,12 @@
 	color: var(--postranking-muted);
 }
 
+/* Inside a theme header (thead) the grey is unreadable on the header colour: follow its text colour */
+.thead .postranking_muted {
+	color: inherit;
+	opacity: 0.8;
+}
+
 .postranking_period_form {
 	margin: var(--postranking-gap) 0 0;
 }
