@@ -16,6 +16,7 @@ other way round.
 | `inc/plugins/postranking/templates/postranking_empty.tpl` | Empty state uses `.h4w-muted`. | `postranking_empty` |
 | `inc/plugins/postranking/templates/postranking_page.tpl` | Counting note uses `.h4w-muted`. | `postranking_page` |
 | `inc/plugins/postranking/templates/postranking_summary.tpl` | Font Awesome 6 icon `fa-solid fa-people-group` before "Achieved together" (the board loads Font Awesome 6). | `postranking_summary` |
+| `inc/plugins/postranking/templates/postranking_stats.tpl` | Same icon before "What we have written together" on the overview page. | `postranking_stats` |
 
 ## Index injection
 
