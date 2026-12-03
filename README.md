@@ -48,6 +48,8 @@ mode, period, number of forums, index widget size, active state and display orde
 menu of each row offers **Edit**, **View on forum** and **Delete** (with a confirmation; the stored
 character counts are kept).
 
+![Rankings in the Admin CP](docs/screenshots/acp-rankings.png)
+
 Fields of **Add ranking** / **Edit ranking**:
 
 | Field | What it does |

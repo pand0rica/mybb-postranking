@@ -38,7 +38,17 @@ First public release.
   `smallint unsigned`).
 - CLI self test: deleting fixture accounts no longer triggers delete hooks of other plugins, and the
   awaiting-activation cache is rebuilt after cleaning up.
+- CLI self test: expectations for the unknown-person label and the post count per deleted entry
+  match the current behaviour again.
+- The period label in a box header (e.g. on the index widget) follows the header's text colour
+  instead of grey on the header background.
+- The column for the post period of a deleted character is labelled "Post period" instead of a
+  second "Posts".
 
 ### Changed (review)
 - Plugin website in `postranking_info()` points to `pand0rica/mybb-postranking`.
 - `PLUGIN_POST.html` is no longer ignored by Git (it is versioned with README and CHANGELOG).
+- The index widget keeps its rows in the datacache for five minutes; the cache is cleared when posts,
+  rankings or deleted characters change.
+- The note above unmapped names in the Admin CP is a table row instead of raw HTML.
+- Screenshots in `docs/screenshots/`.

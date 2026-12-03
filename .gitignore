@@ -22,3 +22,7 @@ uploads/
 
 # The forum post is versioned with README and CHANGELOG (overrides a global ignore rule)
 !PLUGIN_POST.html
+
+# One-off local restore tools (board-specific data, stay out of the repository)
+tools/map-deleted-characters.php
+tools/map-deleted-characters.corrections.txt
