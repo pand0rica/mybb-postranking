@@ -1,0 +1,115 @@
+[size=x-large][b]Posting Ranking[/b][/size]
+[i]Version 1.0.0[/i] – Ranglisten für dein Forum, die zeigen, wer wie viel geschrieben hat: Zeichen, Beiträge und Wörter, pro Chara oder pro Person.
+
+[size=large][b]Worum geht's?[/b][/size]
+
+In RPG-Foren steckt unglaublich viel Text – aber wer schreibt eigentlich wie viel, und was habt ihr gemeinsam schon alles erzählt? Mit Posting Ranking legst du im ACP beliebig viele Ranglisten an, die die Zeichen aller sichtbaren Beiträge in ausgewählten Foren zählen, zum Beispiel im Inplay. Jahres- und Monatsranglisten setzen sich von selbst zurück, ältere Jahre und Monate bleiben abrufbar. So wird sichtbar, wie aktiv das Forum ist, ohne dass das Team irgendetwas von Hand auszählen muss.
+
+[size=large][b]Highlights[/b][/size]
+
+[list]
+[*] Beliebig viele Ranglisten mit eigenen Foren, Gruppen, Zeiträumen und eigener Zählweise
+[*] Pro Chara oder pro Person – mit Account-Switcher werden alle Charas einer Person zusammengefasst, inklusive Anteilsbalken
+[*] Gelöschte Charas zählen weiter, wenn du sie einem Account zuordnest – beim Löschen werden sie automatisch erfasst
+[*] Gesamtstatistik „Was wir gemeinsam geschrieben haben“ mit Beiträgen, Zeichen, Wörtern und Romanvergleich
+[*] Schnell auch bei großen Foren: Zeichen werden einmal pro Beitrag gezählt und gespeichert
+[/list]
+
+[size=large][b]Was das Plugin alles kann[/b][/size]
+
+[b]Für Mitglieder[/b]
+[list]
+[*][b]Ranglisten-Seite[/b] – Eine eigene Seite mit Tab-Leiste zeigt alle Ranglisten, die du sehen darfst: Platz, Name, Zeichen, Beiträge und Ø Zeichen pro Beitrag. Bei Gleichstand teilen sich Accounts den Platz (1, 2, 2, 4), lange Listen werden auf Seiten verteilt. [i](postranking.php)[/i]
+[*][b]Zeitraum wählen[/b] – Bei Jahres- und Monatsranglisten wählst du frühere Jahre bzw. Monate aus, ab dem ersten Beitrag in den Foren der Rangliste. So bleibt jede abgeschlossene Runde nachlesbar. [i](Ranglisten-Seite, Auswahl „Zeitraum wählen“)[/i]
+[*][b]Charas einer Person[/b] – In Ranglisten pro Person steht unter dem Namen ein Balken, der zeigt, wie sich die Zeichen auf die Charas verteilen. Ein Klick öffnet die Liste mit Zeichen, Anteil und Beiträgen je Chara; schreibt eine Person nur mit einem Zweitchara, steht dort „geschrieben als …“. [i](Ranglisten-Seite)[/i]
+[*][b]Gemeinsam geschafft[/b] – Über jeder Rangliste stehen die Summen aller Einträge im gewählten Zeitraum: Personen bzw. Charas, Beiträge, Zeichen und Wörter, ab zwei Romanen auch als Vergleich in Romanen und Buchseiten. [i](Ranglisten-Seite, oberhalb der Tabelle)[/i]
+[*][b]Übersicht mit Gesamtstatistik[/b] – Die Startseite erklärt die Ranglisten und zeigt, was alle zusammen seit Forenbeginn geschrieben haben: seit wann, wie viele Charas, Beiträge, Zeichen und Wörter. [i](postranking.php ohne Auswahl)[/i]
+[*][b]Index-Box[/b] – Auf Wunsch erscheint pro Rangliste eine kleine Box mit den Top X unter der Forenübersicht, mit Link zur ganzen Rangliste. [i](Startseite des Forums)[/i]
+[*][b]Header-Link[/b] – Ein Link zur Ranglisten-Seite, den du an passender Stelle in den Header setzt. Er erscheint nur, wenn es für die Person eine sichtbare Rangliste gibt. [i](Template „header“, Variable {$postranking_link})[/i]
+[/list]
+
+[b]Für Administratoren[/b]
+[list]
+[*][b]Ranglisten verwalten[/b] – Ranglisten anlegen, bearbeiten, löschen und sortieren. Jede Rangliste hat Titel, Beschreibung (MyCode), Modus (pro Chara oder pro Person), Zeitraum (Kalenderjahr, Kalendermonat, fester Zeitraum oder gesamt) und Sichtbarkeit für bestimmte Gruppen inklusive Gäste. [i](ACP → Werkzeuge & Wartung → Posting-Rangliste)[/i]
+[*][b]Genau festlegen, was zählt[/b] – Du wählst die Foren (exakt diese, keine automatischen Unterforen), die gezählten Gruppen (Haupt- oder Zusatzgruppe) und Accounts, die nie zählen sollen, etwa Team- oder NPC-Accounts. Außerdem stellst du ein, ob HTML/MyCode und Leerzeichen mitgezählt werden. [i](Rangliste bearbeiten)[/i]
+[*][b]Gelöschte Charas[/b] – Löscht MyBB einen Account, behalten seine Beiträge nur den Namen. Im ACP ordnest du solche Namen einem Hauptaccount und einem Spielnamen zu, damit die Beiträge weiter zählen; eine Liste zeigt alle noch nicht zugeordneten Namen mit „Zuordnen“-Knopf. Wurde ein Name nacheinander von verschiedenen Personen gespielt, trennst du das über Zeiträume. [i](ACP → Posting-Rangliste → Gelöschte Charas)[/i]
+[*][b]Cache neu aufbauen[/b] – Zählt alle vorhandenen Beiträge einmal in Etappen durch, mit Fortschrittsanzeige. Empfehlenswert direkt nach der Installation in einem Forum mit vielen Beiträgen. [i](ACP → Posting-Rangliste → Cache neu aufbauen)[/i]
+[*][b]Admin-Log und Rechte[/b] – Alle Änderungen landen im Admin-Log; wer das Modul nutzen darf, legst du über die Admin-Berechtigungen fest.
+[/list]
+
+[b]Läuft automatisch[/b]
+[list]
+[*][b]Zeichen zählen[/b] – Neue und bearbeitete Beiträge werden sofort gezählt. Hat ein anderes Plugin einen Beitrag verändert, bemerkt die Rangliste das beim nächsten Aufruf und zählt nach. Verschieben, Löschen, Freischalten oder Zusammenführen brauchen keine Extra-Pflege.
+[*][b]Gelöschte Accounts erfassen[/b] – Wird ein Account mit Beiträgen gelöscht (egal auf welchem Weg), merkt sich das Plugin Name, Gruppen, Hauptaccount und – falls eingestellt – den Spielnamen aus dem Profilfeld. Personen, deren Accounts alle weg sind, erscheinen mit ihrem Spielnamen oder als „User*in unbekannt“.
+[*][b]Wörter nachzählen[/b] – In großen Foren zählt die Gesamtstatistik ältere Beiträge Stück für Stück nach (höchstens 2.000 pro Seitenaufruf), bis dahin weist ein Hinweis darauf hin. Fertige Zahlen werden 10 Minuten zwischengespeichert.
+[/list]
+
+[b]Zusammenspiel mit anderen Plugins[/b]
+[list]
+[*][b]Enhanced Account Switcher[/b] – Mit dem Account-Switcher fassen Ranglisten pro Person alle Charas eines Hauptaccounts zusammen. Ohne ihn verhalten sie sich wie Ranglisten pro Chara; das ACP weist darauf hin.
+[/list]
+
+[size=large][b]So sieht's aus[/b][/size]
+
+[i]Screenshot folgt[/i]
+
+[size=large][b]Einstellungen[/b][/size]
+
+[list]
+[*][b]Posting-Rangliste aktivieren[/b] – Schaltet Ranglisten-Seite, Header-Link und Index-Boxen an oder aus. [i](Standard: Ja)[/i]
+[*][b]Einträge pro Seite[/b] – Zeilen pro Seite einer Rangliste, 0 zeigt alle. [i](Standard: 50)[/i]
+[*][b]Text auf der Startseite[/b] – Erklärtext der Übersicht, MyCode erlaubt, kein HTML. Leer zeigt den mitgelieferten Text. [i](Standard: leer)[/i]
+[*][b]Gesamtstatistik anzeigen[/b] – Zeigt „Was wir gemeinsam geschrieben haben“ auf der Übersicht. [i](Standard: Ja)[/i]
+[*][b]Foren der Gesamtstatistik[/b] – Welche Foren die Gesamtstatistik zählt. Nichts gewählt = die Foren aller aktiven Ranglisten, „Alle Foren“ = jedes Forum. [i](Standard: nichts gewählt)[/i]
+[*][b]Fester Forenbeginn[/b] – Datum für „Gemeinsam seit“ als JJJJ-MM-TT oder JJJJ-MM (nur Monat und Jahr). Leer = Datum des ersten Beitrags. [i](Standard: leer)[/i]
+[*][b]Profilfeld für den Spielnamen[/b] – ID des Profilfelds mit dem Namen der Person hinter den Accounts (z. B. 5 für fid5). Wird beim Löschen gespeichert, 0 schaltet es ab. [i](Standard: 0)[/i]
+[/list]
+
+Alle weiteren Optionen stellst du pro Rangliste ein.
+
+[size=large][b]Voraussetzungen[/b][/size]
+
+[list]
+[*] MyBB 1.8.x
+[*] PHP 7.4 oder 8.x
+[*] Keine Pflicht-Abhängigkeiten. Optional: Enhanced Account Switcher für Ranglisten pro Person
+[/list]
+
+[size=large][b]Installation[/b][/size]
+
+[list=1]
+[*] postranking.php sowie die Ordner inc/ und admin/ in das MyBB-Stammverzeichnis kopieren (Ordnerstruktur beibehalten). Die Ordner tests/, tools/ und docs/ brauchst du auf dem Server nicht.
+[*] ACP → Konfiguration → Plugins → Posting Ranking → Installieren & aktivieren
+[*] ACP → Konfiguration → Einstellungen → Posting-Rangliste → konfigurieren
+[*] Bei vielen vorhandenen Beiträgen: ACP → Werkzeuge & Wartung → Posting-Rangliste → Cache neu aufbauen
+[*] Optional: {$postranking_link} im Template „header“ in die Liste der Kopf-Links setzen, z. B. hinter {$menu_calendar}
+[*] ACP → Werkzeuge & Wartung → Posting-Rangliste → Rangliste hinzufügen
+[/list]
+
+[size=large][b]Update[/b][/size]
+
+[list=1]
+[*] Neue Dateien hochladen und vorhandene überschreiben
+[*] ACP → Konfiguration → Plugins → Posting Ranking → Deaktivieren und wieder Aktivieren
+[/list]
+Dabei werden Templates und Stylesheet neu geladen und fehlende Datenbankspalten sowie neue Einstellungen ergänzt. Ranglisten, Einstellungen und zugeordnete gelöschte Charas bleiben erhalten.
+
+[size=large][b]Für die Entwicklung[/b][/size]
+
+[list]
+[*] [b]postranking_get_ranking($id, $period)[/b] – liefert die Zeilen einer Rangliste ungeescaped, ohne Sichtbarkeitsprüfung (dafür postranking_user_can_view() nutzen).
+[*] [b]Hook postranking_rows[/b] – läuft nach der Berechnung und vor der Ausgabe mit ['ranking' => …, 'rows' => &$rows]; die Zeilen lassen sich per Referenz anpassen.
+[/list]
+
+[size=large][b]Grenzen & Ausblick[/b][/size]
+
+Gezählt wird nach dem [i]aktuellen[/i] Gruppenstand: Wechselt ein Account in eine Gruppe, die nicht gezählt wird, verschwinden auch seine alten Beiträge aus der Rangliste. Unterforen werden nie automatisch mitgezählt. Zeitgrenzen richten sich nach der Zeitzone des Forums, Sommerzeit wird – wie bei MyBB selbst – nicht gesondert berücksichtigt. Ranglisten pro Person setzen den Enhanced Account Switcher voraus. Der Header-Link muss einmal von Hand ins Template gesetzt werden, weil Header-Templates je nach Design sehr unterschiedlich sind.
+
+[size=small]Fragen, Bugs oder Feature-Wünsche bitte hier im Thread melden.
+Ich freue mich, wenn ihr mir den Link dalasst, wo das Plugin verwendet wird.[/size]
+
+[align=center][size=20][url=https://github.com/pand0rica/mybb-postranking]Download[/url][/size]
+
+<a href='https://ko-fi.com/W7W51WSR23' target='_blank'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi5.png?v=6' border='0' alt='Buy Me a Coffee at ko-fi.com' /></a>[/align]
+
+Über eine freiwillige kleine Spende freue ich mich immer sehr ❤
