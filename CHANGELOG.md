@@ -52,3 +52,5 @@ First public release.
   rankings or deleted characters change.
 - The note above unmapped names in the Admin CP is a table row instead of raw HTML.
 - Screenshots in `docs/screenshots/`.
+- The headings of the overall statistics and the "Achieved together" box use the theme's native
+  `h2` style instead of an own reset class.
