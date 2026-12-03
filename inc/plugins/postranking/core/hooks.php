@@ -24,6 +24,7 @@ function postranking_handle_post_insert(&$handler): void
     $pid = (int)($handler->return_values['pid'] ?? 0);
     if ($pid > 0) {
         postranking_cache_posts([$pid]);
+        postranking_clear_index_cache();
     }
 }
 
@@ -41,6 +42,7 @@ function postranking_handle_post_update(&$handler): void
     $pid = (int)($handler->data['pid'] ?? 0);
     if ($pid > 0) {
         postranking_cache_posts([$pid]);
+        postranking_clear_index_cache();
     }
 }
 
@@ -58,6 +60,7 @@ function postranking_handle_merge_posts(&$arguments): void
     // Delete first so rows of removed posts disappear, then re-add the surviving ones.
     postranking_delete_cache($arguments['pids']);
     postranking_cache_posts($arguments['pids']);
+    postranking_clear_index_cache();
 }
 
 /**
@@ -70,6 +73,7 @@ function postranking_handle_delete_post($pid): void
     $pid = (int)$pid;
     if ($pid > 0) {
         postranking_delete_cache([$pid]);
+        postranking_clear_index_cache();
     }
 }
 
@@ -86,6 +90,7 @@ function postranking_handle_user_delete($handler): void
     }
 
     postranking_capture_deleted_users($handler->delete_uids);
+    postranking_clear_index_cache();
 }
 
 /**
@@ -132,12 +137,12 @@ function postranking_handle_index(): void
             $loaded = true;
         }
 
-        $result = postranking_aggregate_ranking($ranking, '');
-        $rows = array_slice($result['rows'], 0, (int)$ranking['index_limit']);
+        $bounds = postranking_period_bounds($ranking, '');
+        $rows = postranking_get_index_rows($ranking, $bounds);
 
         $box_title = htmlspecialchars_uni($ranking['title']);
         $box_link = $mybb->settings['bburl'] . '/postranking.php?id=' . (int)$ranking['id'];
-        $box_period = htmlspecialchars_uni((string)($result['period']['label'] ?? ''));
+        $box_period = htmlspecialchars_uni((string)($bounds['label'] ?? ''));
         $index_rows = '';
         if (empty($rows)) {
             $colspan = 3;
@@ -156,6 +161,71 @@ function postranking_handle_index(): void
 
     if ($boxes !== '') {
         eval('$postranking_index = "' . $templates->get('postranking_index') . '";');
+    }
+}
+
+/** Seconds the top rows of an index widget stay in the datacache. */
+const POSTRANKING_INDEX_TTL = 300;
+
+/**
+ * Top rows of a ranking for the index widget. The rows are the same for every visitor (visibility
+ * is checked before), so they are kept in the datacache "postranking_index" instead of computing
+ * the ranking on every index view. An entry is valid for POSTRANKING_INDEX_TTL seconds and only for
+ * the same ranking configuration and default period; new, edited or deleted posts and deleted
+ * accounts clear the whole cache (postranking_clear_index_cache()).
+ *
+ * @param array $ranking Normalized ranking with index_limit > 0.
+ * @param array $bounds  Default period of the ranking (postranking_period_bounds()).
+ * @return array Rows with rank, uid, username, usergroup, displaygroup, deleted, unknown, chars.
+ */
+function postranking_get_index_rows(array $ranking, array $bounds): array
+{
+    global $cache;
+
+    $id = (int)$ranking['id'];
+    $key = md5(serialize($ranking) . '|' . (string)($bounds['key'] ?? ''));
+
+    $stored = $cache->read('postranking_index');
+    if (!is_array($stored)) {
+        $stored = [];
+    }
+    $entry = $stored[$id] ?? null;
+    if (is_array($entry) && ($entry['key'] ?? '') === $key
+        && (int)($entry['time'] ?? 0) > TIME_NOW - POSTRANKING_INDEX_TTL && is_array($entry['rows'] ?? null)) {
+        return $entry['rows'];
+    }
+
+    $result = postranking_aggregate_ranking($ranking, '');
+    $rows = [];
+    foreach (array_slice($result['rows'], 0, max(0, (int)$ranking['index_limit'])) as $row) {
+        // Only what the widget shows: keeps the cache small (no character lists).
+        $rows[] = [
+            'rank'         => (int)($row['rank'] ?? 0),
+            'uid'          => (int)($row['uid'] ?? 0),
+            'username'     => (string)($row['username'] ?? ''),
+            'usergroup'    => (int)($row['usergroup'] ?? 0),
+            'displaygroup' => (int)($row['displaygroup'] ?? 0),
+            'deleted'      => !empty($row['deleted']),
+            'unknown'      => !empty($row['unknown']),
+            'chars'        => (int)($row['chars'] ?? 0),
+        ];
+    }
+
+    $stored[$id] = ['key' => $key, 'time' => TIME_NOW, 'rows' => $rows];
+    $cache->update('postranking_index', $stored);
+
+    return $rows;
+}
+
+/**
+ * Empties the index widget cache (posts or rankings changed).
+ */
+function postranking_clear_index_cache(): void
+{
+    global $cache;
+
+    if (is_object($cache)) {
+        $cache->delete('postranking_index');
     }
 }
 
