@@ -407,8 +407,10 @@ if (!$db->table_exists('postranking_deleted')) {
     check('chara: deleted row has uid 0', 0, $result['rows'][0]['uid']);
 
     $result = postranking_aggregate_ranking($ranking_player, '');
+    // Y has neither main account nor player name: its person row is "unknown user", Y is listed below.
     check('player: X grouped under A, Y on its own', [
-        '1:SELFTEST_A:650:4', '2:SELFTEST_F:200:1', '3:SELFTEST_G:150:1', '4:SELFTEST_Y:120:1',
+        '1:SELFTEST_A:650:4', '2:SELFTEST_F:200:1', '3:SELFTEST_G:150:1',
+        '4:' . postranking_unknown_user_label() . ':120:1',
     ], postranking_selftest_flat($result));
     $charas = [];
     foreach ($result['rows'][0]['charas'] as $chara) {
@@ -431,7 +433,8 @@ if (!$db->table_exists('postranking_deleted')) {
     check('exclusion list matches the old uid of X', false, in_array('1:SELFTEST_X:300:1', postranking_selftest_flat($result), true));
 
     $counts = postranking_count_deleted_posts();
-    check('post count per deleted name', 1, $counts['selftest_x'] ?? null);
+    // Counts are keyed by entry id since a name can have several entries (post periods).
+    check('post count per deleted entry', 1, $counts[$id_x] ?? null);
 
     $tmp_id = postranking_db_save_ranking($base);
     $unmapped = [];

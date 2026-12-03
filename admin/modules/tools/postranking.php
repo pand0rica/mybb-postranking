@@ -674,6 +674,7 @@ if ($action === 'deleted_delete') {
 
     if ($mybb->request_method === 'post') {
         postranking_db_delete_deleted($id);
+        postranking_clear_index_cache();
         log_admin_action($entry['username'], $id);
         flash_message($lang->postranking_deleted_removed, 'success');
         admin_redirect($deleted_url);
@@ -774,6 +775,7 @@ if ($action === 'deleted_add' || $action === 'deleted_edit') {
             $data['post_from'] = (int)$post_from;
             $data['post_to'] = (int)$post_to;
             $saved_id = postranking_db_save_deleted($data, $is_edit ? $id : 0);
+            postranking_clear_index_cache();
             log_admin_action($form['username'], $saved_id);
             flash_message($is_edit ? $lang->postranking_deleted_updated : $lang->postranking_deleted_added, 'success');
             admin_redirect($deleted_url);
@@ -901,6 +903,9 @@ if ($action === 'deleted') {
     $table->construct_header($lang->postranking_deleted_col_lastpost);
     $table->construct_header($lang->options, ['class' => 'align_center']);
 
+    $table->construct_cell($lang->postranking_deleted_unmapped_desc, ['colspan' => 4, 'class' => 'smalltext']);
+    $table->construct_row();
+
     $unmapped = postranking_get_unmapped_names(100);
     foreach ($unmapped as $item) {
         $table->construct_cell(htmlspecialchars_uni($item['username']));
@@ -918,7 +923,6 @@ if ($action === 'deleted') {
         $table->construct_row();
     }
     $table->output($lang->postranking_deleted_unmapped_title);
-    echo '<p class="smalltext">' . $lang->postranking_deleted_unmapped_desc . '</p>';
 
     $page->output_footer();
     exit;
@@ -940,6 +944,7 @@ if ($action === 'delete') {
 
     if ($mybb->request_method === 'post') {
         postranking_db_delete_ranking($id);
+        postranking_clear_index_cache();
         log_admin_action($ranking['title'], $id);
         flash_message($lang->postranking_deleted, 'success');
         admin_redirect($list_url);
@@ -972,6 +977,7 @@ if ($action === 'add' || $action === 'edit') {
         $data = postranking_acp_validate($form, $errors);
         if (empty($errors)) {
             $saved_id = postranking_db_save_ranking($data, $is_edit ? $id : 0);
+            postranking_clear_index_cache();
             log_admin_action($data['title'], $saved_id);
             flash_message($is_edit ? $lang->postranking_updated : $lang->postranking_added, 'success');
             admin_redirect($list_url);
@@ -1007,6 +1013,7 @@ if ($action === 'rebuild') {
         $state = postranking_rebuild_batch($start, 500);
 
         if ($state['done']) {
+            postranking_clear_index_cache();
             log_admin_action($done_before);
             flash_message($lang->sprintf($lang->postranking_rebuild_done, my_number_format($done_before)), 'success');
             admin_redirect($list_url);

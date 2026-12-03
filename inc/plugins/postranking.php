@@ -163,7 +163,7 @@ function postranking_uninstall(): void
 
     $db->delete_query('settings', "name LIKE 'postranking\\_%'");
     $db->delete_query('settinggroups', "name = 'postranking'");
-    $db->delete_query('datacache', "title = 'postranking_stats'");
+    $db->delete_query('datacache', "title IN ('postranking_stats', 'postranking_index')");
     rebuild_settings();
 }
 
