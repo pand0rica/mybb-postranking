@@ -19,3 +19,6 @@ uploads/
 
 # Local editor config
 .vscode/
+
+# The forum post is versioned with README and CHANGELOG (overrides a global ignore rule)
+!PLUGIN_POST.html
