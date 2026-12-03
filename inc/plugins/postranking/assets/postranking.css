@@ -263,22 +263,6 @@
 	background: var(--postranking-stats-bg);
 }
 
-/* Themes often style every h2 as a bar: reset that, keep the theme's heading font. */
-.postranking_stats_title {
-	margin: 0 0 var(--h4w-space-2, 8px);
-	padding: 0;
-	border: 0;
-	background: none;
-	box-shadow: none;
-	color: inherit;
-	font-size: 1.3em;
-	font-weight: bold;
-	line-height: 1.3;
-	text-align: left;
-	text-transform: none;
-	letter-spacing: normal;
-}
-
 .postranking_stats_intro {
 	margin: 0 0 var(--h4w-space-4, 20px);
 	line-height: 1.6;
