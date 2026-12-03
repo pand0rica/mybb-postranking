@@ -230,11 +230,13 @@
 	opacity: 0.24;
 }
 
-/* Start page: overall statistics as one sentence, the numbers carry the emphasis */
+/* Statistics (start page + "achieved together" on ranking pages): a calm ledger.
+   The figures carry the emphasis; labels stay small and in sentence case. */
 .postranking_stats {
-	margin: 0 0 calc(var(--postranking-gap) * 3);
-	padding: 18px 22px;
-	border-left: 4px solid var(--postranking-accent);
+	margin: 0 0 28px;
+	padding: 22px 24px;
+	border: 1px solid var(--postranking-track);
+	border-radius: 3px;
 	background: var(--postranking-stats-bg);
 }
 
@@ -245,50 +247,52 @@
 	border: 0;
 	background: none;
 	box-shadow: none;
-	color: var(--postranking-muted);
-	font-size: 1.15em;
-	font-weight: normal;
+	color: inherit;
+	font-size: 1.3em;
+	font-weight: bold;
+	line-height: 1.3;
 	text-align: left;
 	text-transform: none;
+	letter-spacing: normal;
 }
 
 .postranking_stats_intro {
-	max-width: 60em;
-	margin: 0 0 14px;
-	line-height: 1.55;
+	margin: 0 0 20px;
+	line-height: 1.6;
 }
 
-/* Figures side by side: big number, small uppercase label below */
+/* Figures in a row, separated by hairlines: label above, big number below */
 .postranking_stats_tiles {
-	display: flex;
-	flex-wrap: wrap;
-	justify-content: space-around;
-	gap: 10px 18px;
-	margin: 0 0 12px;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr));
+	margin: 0 0 14px;
+	padding: 0;
+	overflow: hidden;
+	border-top: 1px solid var(--postranking-track);
+	border-bottom: 1px solid var(--postranking-track);
 }
 
 .postranking_stats_tile {
-	flex: 1 1 auto;
 	display: flex;
 	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	padding: 10px 6px;
-	text-align: center;
-}
-
-.postranking_stats_tile .postranking_stats_num {
-	font-size: 2.1em;
-	font-weight: normal;
-	line-height: 1.15;
+	gap: 2px;
+	margin-left: -1px; /* hides the hairline of whichever tile starts a row */
+	padding: 12px 14px;
+	border-left: 1px solid var(--postranking-track);
 }
 
 .postranking_stats_label {
-	margin-top: 4px;
-	color: var(--postranking-accent);
-	font-size: 0.95em;
-	letter-spacing: 0.04em;
-	text-transform: uppercase;
+	order: 2;
+	color: var(--postranking-muted);
+	font-size: 0.9em;
+	font-weight: normal;
+}
+
+.postranking_stats_tile .postranking_stats_num {
+	order: 1;
+	margin: 0;
+	font-size: 1.85em;
+	line-height: 1.15;
 }
 
 .postranking_stats_num {
@@ -298,8 +302,9 @@
 }
 
 .postranking_stats_compare {
-	margin: 6px 0 0;
-	font-size: 1.1em;
+	margin: 0;
+	font-size: 1.05em;
+	line-height: 1.5;
 }
 
 .postranking_stats_compare:empty {
@@ -307,44 +312,14 @@
 }
 
 .postranking_stats_note {
-	margin: 10px 0 0;
+	margin: 8px 0 0;
 	color: var(--postranking-muted);
+	line-height: 1.5;
 }
 
-/* Start page: explanation + one card per ranking */
+/* Start page: explanation in the theme's thead table */
 .postranking_intro .trow1 {
-	line-height: 1.55;
-}
-
-.postranking_cards {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
-	gap: var(--postranking-gap) calc(var(--postranking-gap) * 2);
-	align-items: start;
-}
-
-.postranking_card {
-	width: 100%;
-	margin: 0;
-}
-
-.postranking_card_facts {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
-	gap: 2px 10px;
-	margin: var(--postranking-gap) 0;
-}
-
-.postranking_card_facts dt {
-	font-weight: bold;
-}
-
-.postranking_card_facts dd {
-	margin: 0;
-}
-
-.postranking_card_link {
-	margin-top: var(--postranking-gap);
+	line-height: 1.6;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -355,7 +330,7 @@
 
 @media (max-width: 768px) {
 	.postranking_stats_tile .postranking_stats_num {
-		font-size: 1.9em;
+		font-size: 1.6em;
 	}
 
 	.postranking_table td,
@@ -366,19 +341,19 @@
 
 @media (max-width: 480px) {
 	.postranking_stats {
-		padding: 12px 14px;
+		padding: 14px;
 	}
 
 	.postranking_stats_tiles {
-		gap: 6px 10px;
+		grid-template-columns: 1fr 1fr;
 	}
 
 	.postranking_stats_tile {
-		flex-basis: 40%;
+		padding: 10px 12px;
 	}
 
 	.postranking_stats_tile .postranking_stats_num {
-		font-size: 1.6em;
+		font-size: 1.4em;
 	}
 
 	.postranking_tab {

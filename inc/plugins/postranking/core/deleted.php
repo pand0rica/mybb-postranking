@@ -68,12 +68,14 @@ function postranking_create_deleted_table(): void
         `old_uid`          INT(11) NOT NULL DEFAULT 0,
         `main_uid`         INT(11) NOT NULL DEFAULT 0,
         `player_name`      VARCHAR(120) NOT NULL DEFAULT '',
+        `post_from`        INT(11) NOT NULL DEFAULT 0,
+        `post_to`          INT(11) NOT NULL DEFAULT 0,
         `usergroup`        INT(11) NOT NULL DEFAULT 0,
         `additionalgroups` VARCHAR(255) NOT NULL DEFAULT '',
         `deleted_at`       INT(11) NOT NULL DEFAULT 0,
         `source`           VARCHAR(10) NOT NULL DEFAULT 'manual',
         PRIMARY KEY (`id`),
-        UNIQUE KEY `username` (`username`),
+        UNIQUE KEY `username_period` (`username`, `post_from`),
         KEY `main_uid` (`main_uid`)
     ) ENGINE=InnoDB" . $table_collation . ";");
 }
@@ -107,6 +109,65 @@ function postranking_migrate_deleted_player_name(): void
         $db->write_query("ALTER TABLE `" . TABLE_PREFIX . "postranking_deleted`
             ADD COLUMN `player_name` VARCHAR(120) NOT NULL DEFAULT '' AFTER `main_uid`");
     }
+}
+
+/**
+ * Adds the post period (post_from / post_to) to existing installations and replaces the unique
+ * name index by name + period start (activate() migration). The same name can then have several
+ * entries for different periods, e.g. a canon character played by different people over the years.
+ */
+function postranking_migrate_deleted_periods(): void
+{
+    global $db;
+
+    if (!$db->table_exists('postranking_deleted')) {
+        return;
+    }
+    if (!$db->field_exists('post_from', 'postranking_deleted')) {
+        $db->write_query("ALTER TABLE `" . TABLE_PREFIX . "postranking_deleted`
+            ADD COLUMN `post_from` INT(11) NOT NULL DEFAULT 0 AFTER `player_name`,
+            ADD COLUMN `post_to` INT(11) NOT NULL DEFAULT 0 AFTER `post_from`");
+    }
+    if ($db->index_exists('postranking_deleted', 'username')) {
+        $db->drop_index('postranking_deleted', 'username');
+    }
+    if (!$db->index_exists('postranking_deleted', 'username_period')) {
+        $db->write_query("ALTER TABLE `" . TABLE_PREFIX . "postranking_deleted`
+            ADD UNIQUE KEY `username_period` (`username`, `post_from`)");
+    }
+}
+
+/**
+ * Whether postranking_deleted has the post period columns (cached per request).
+ *
+ * @return bool
+ */
+function postranking_has_deleted_periods(): bool
+{
+    global $db;
+    static $has = null;
+
+    if ($has === null) {
+        $has = postranking_has_deleted_table() && (bool)$db->field_exists('post_from', 'postranking_deleted');
+    }
+
+    return $has;
+}
+
+/**
+ * JOIN condition between postranking_deleted (alias d) and posts (alias p): same name and the post
+ * lies in the period of the entry (post_from inclusive, post_to exclusive, 0 = open).
+ *
+ * @return string SQL condition without parentheses.
+ */
+function postranking_deleted_join(): string
+{
+    $condition = 'd.username = p.username';
+    if (postranking_has_deleted_periods()) {
+        $condition .= ' AND p.dateline >= d.post_from AND (d.post_to = 0 OR p.dateline < d.post_to)';
+    }
+
+    return $condition;
 }
 
 /**
@@ -192,10 +253,12 @@ function postranking_normalize_deleted(array $row): array
         'old_uid'          => (int)($row['old_uid'] ?? 0),
         'main_uid'         => (int)($row['main_uid'] ?? 0),
         'player_name'      => trim((string)($row['player_name'] ?? '')),
+        'post_from'        => (int)($row['post_from'] ?? 0),
+        'post_to'          => (int)($row['post_to'] ?? 0),
         'usergroup'        => (int)($row['usergroup'] ?? 0),
         'additionalgroups' => (string)($row['additionalgroups'] ?? ''),
         'deleted_at'       => (int)($row['deleted_at'] ?? 0),
-        'source'           => (($row['source'] ?? '') === 'auto') ? 'auto' : 'manual',
+        'source'           => in_array(($row['source'] ?? ''), ['auto', 'tool'], true) ? (string)$row['source'] : 'manual',
     ];
 }
 
@@ -216,23 +279,48 @@ function postranking_db_get_deleted(int $id): ?array
 }
 
 /**
+ * Entry of a name for the current period (the open one, post_to = 0), else the latest one.
+ *
  * @param string $username Exact (collation-insensitive) name.
  * @return array|null
  */
 function postranking_db_get_deleted_by_name(string $username): ?array
 {
+    $entries = postranking_db_get_deleted_entries_by_name($username);
+
+    return empty($entries) ? null : $entries[count($entries) - 1];
+}
+
+/**
+ * All entries of a name, oldest period first (the open period last).
+ *
+ * @param string $username Exact (collation-insensitive) name.
+ * @return array
+ */
+function postranking_db_get_deleted_entries_by_name(string $username): array
+{
     global $db;
 
+    $entries = [];
     if (!postranking_has_deleted_table()) {
-        return null;
+        return $entries;
     }
-    $row = $db->fetch_array($db->simple_select(
+    $order = postranking_has_deleted_periods() ? 'post_from' : 'id';
+    $query = $db->simple_select(
         'postranking_deleted',
         '*',
-        "username = '" . $db->escape_string($username) . "'"
-    ));
+        "username = '" . $db->escape_string($username) . "'",
+        ['order_by' => $order, 'order_dir' => 'ASC']
+    );
+    while ($row = $db->fetch_array($query)) {
+        $entries[] = postranking_normalize_deleted($row);
+    }
+    // The open period (post_to = 0) is the current one.
+    usort($entries, function (array $a, array $b): int {
+        return [$a['post_to'] === 0 ? 1 : 0, $a['post_from']] <=> [$b['post_to'] === 0 ? 1 : 0, $b['post_from']];
+    });
 
-    return is_array($row) ? postranking_normalize_deleted($row) : null;
+    return $entries;
 }
 
 /**
@@ -248,7 +336,8 @@ function postranking_db_get_deleted_list(): array
     if (!postranking_has_deleted_table()) {
         return $list;
     }
-    $query = $db->simple_select('postranking_deleted', '*', '', ['order_by' => 'username', 'order_dir' => 'ASC']);
+    $order = postranking_has_deleted_periods() ? 'username ASC, post_from' : 'username';
+    $query = $db->simple_select('postranking_deleted', '*', '', ['order_by' => $order, 'order_dir' => 'ASC']);
     while ($row = $db->fetch_array($query)) {
         $list[] = postranking_normalize_deleted($row);
     }
@@ -259,7 +348,8 @@ function postranking_db_get_deleted_list(): array
 /**
  * Inserts (id = 0) or updates an entry. Strings are escaped here.
  *
- * @param array $data username, old_uid, main_uid, usergroup, additionalgroups, deleted_at, source.
+ * @param array $data username, old_uid, main_uid, player_name, post_from, post_to, usergroup,
+ *                    additionalgroups, deleted_at, source.
  * @param int   $id   0 = insert.
  * @return int Entry ID.
  */
@@ -279,6 +369,10 @@ function postranking_db_save_deleted(array $data, int $id = 0): int
     ];
     if (postranking_has_player_name_column()) {
         $row['player_name'] = $db->escape_string(my_substr($entry['player_name'], 0, 120));
+    }
+    if (postranking_has_deleted_periods()) {
+        $row['post_from'] = max(0, $entry['post_from']);
+        $row['post_to'] = max(0, $entry['post_to']);
     }
 
     if ($id > 0) {
@@ -358,12 +452,30 @@ function postranking_capture_deleted_users(array $uids): int
         // Main account first, the account's own field as fallback.
         $player_name = $player_names[$main_uid] ?? ($player_names[$uid] ?? '');
         $existing = postranking_db_get_deleted_by_name((string)$user['username']);
+        $post_from = 0;
+        $target_id = 0;
         if ($existing !== null) {
-            if ($main_uid === 0) {
-                $main_uid = $existing['main_uid'];
-            }
-            if ($player_name === '') {
-                $player_name = $existing['player_name'];
+            // First post of this account: earlier posts under the same name belong to someone else.
+            $first = (int)$db->fetch_field(
+                $db->simple_select('posts', 'MIN(dateline) AS first', 'uid = ' . $uid),
+                'first'
+            );
+            $same_account = $existing['old_uid'] === $uid;
+            if (!$same_account && postranking_has_deleted_periods() && $first > $existing['post_from']
+                && ($existing['post_to'] === 0 || $existing['post_to'] > $first)) {
+                // Another account had this name before: close its period, open a new one.
+                $db->update_query('postranking_deleted', ['post_to' => $first], 'id = ' . $existing['id']);
+                $post_from = $first;
+            } else {
+                // Same account (or no earlier posts): update the entry, keep what this one does not know.
+                $target_id = $existing['id'];
+                $post_from = $existing['post_from'];
+                if ($main_uid === 0) {
+                    $main_uid = $existing['main_uid'];
+                }
+                if ($player_name === '') {
+                    $player_name = $existing['player_name'];
+                }
             }
         }
 
@@ -372,11 +484,13 @@ function postranking_capture_deleted_users(array $uids): int
             'old_uid'          => $uid,
             'main_uid'         => $main_uid,
             'player_name'      => $player_name,
+            'post_from'        => $post_from,
+            'post_to'          => 0,
             'usergroup'        => (int)$user['usergroup'],
             'additionalgroups' => (string)$user['additionalgroups'],
             'deleted_at'       => TIME_NOW,
             'source'           => 'auto',
-        ], $existing !== null ? $existing['id'] : 0);
+        ], $target_id);
         ++$count;
     }
 
@@ -398,9 +512,9 @@ function postranking_capture_deleted_users(array $uids): int
 }
 
 /**
- * Number of posts (uid = 0, visible) per mapped name.
+ * Number of posts (uid = 0, visible) per entry (within its period).
  *
- * @return array username (lower case) => post count
+ * @return array entry ID => post count
  */
 function postranking_count_deleted_posts(): array
 {
@@ -411,13 +525,13 @@ function postranking_count_deleted_posts(): array
         return $counts;
     }
     $query = $db->query(
-        'SELECT d.username, COUNT(p.pid) AS posts
+        'SELECT d.id, COUNT(p.pid) AS posts
          FROM ' . TABLE_PREFIX . 'postranking_deleted d
-         INNER JOIN ' . TABLE_PREFIX . 'posts p ON (p.username = d.username AND p.uid = 0 AND p.visible = 1)
-         GROUP BY d.username'
+         INNER JOIN ' . TABLE_PREFIX . 'posts p ON (' . postranking_deleted_join() . ' AND p.uid = 0 AND p.visible = 1)
+         GROUP BY d.id'
     );
     while ($row = $db->fetch_array($query)) {
-        $counts[my_strtolower((string)$row['username'])] = (int)$row['posts'];
+        $counts[(int)$row['id']] = (int)$row['posts'];
     }
 
     return $counts;
@@ -452,7 +566,7 @@ function postranking_get_unmapped_names(int $limit = 100): array
     $query = $db->query(
         'SELECT p.username, COUNT(p.pid) AS posts, MAX(p.dateline) AS lastpost
          FROM ' . TABLE_PREFIX . 'posts p
-         LEFT JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (d.username = p.username)
+         LEFT JOIN ' . TABLE_PREFIX . 'postranking_deleted d ON (' . postranking_deleted_join() . ')
          WHERE p.uid = 0 AND p.visible = 1 AND p.username <> \'\' AND d.id IS NULL' . $forum_condition . '
          GROUP BY p.username
          ORDER BY posts DESC, p.username ASC

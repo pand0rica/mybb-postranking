@@ -270,32 +270,6 @@ function postranking_count_note(array $ranking): string
 }
 
 /**
- * Renders the ranking cards of the start page (information and link only, no computation).
- *
- * @param array $visible Visible rankings.
- * @return string HTML
- */
-function postranking_render_cards(array $visible): string
-{
-    global $templates, $lang, $theme;
-
-    $cards = '';
-    foreach ($visible as $ranking) {
-        $card_url = 'postranking.php?id=' . (int)$ranking['id'];
-        $card_title = htmlspecialchars_uni($ranking['title']);
-        $card_description = postranking_format_text((string)$ranking['description']);
-        $bounds = postranking_period_bounds($ranking, '');
-        $card_period = htmlspecialchars_uni((string)($bounds['label'] ?? ''));
-        $player_mode = ($ranking['mode'] === 'player' && postranking_has_as_uid());
-        $card_mode = htmlspecialchars_uni($player_mode ? $lang->postranking_mode_player : $lang->postranking_mode_chara);
-        $card_count_note = postranking_count_note($ranking);
-        eval('$cards .= "' . $templates->get('postranking_overview_card') . '";');
-    }
-
-    return $cards;
-}
-
-/**
  * Renders the table rows of the ranking page.
  *
  * @param array $rows Rows of postranking_aggregate_ranking() (already sliced for the page).
