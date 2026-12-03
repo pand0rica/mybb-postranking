@@ -1,5 +1,6 @@
 <section class="postranking_stats">
 <h2>{$lang->postranking_stats_title}</h2>
+<br />
 <p class="postranking_stats_intro">{$lang->postranking_stats_intro}</p>
 <dl class="postranking_stats_tiles">
 {$stats_tiles}
