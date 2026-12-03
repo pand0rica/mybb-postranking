@@ -4,7 +4,7 @@ All notable changes to this plugin are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] – unreleased
+## [1.0.0] – 2026-12-03
 
 First public release.
 
