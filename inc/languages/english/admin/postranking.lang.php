@@ -32,6 +32,7 @@ $l['admin_log_tools_postranking_rebuild'] = "Rebuilt the character cache ({1} po
 $l['admin_log_tools_postranking_deleted_add'] = "Added deleted character \"{1}\" (#{2})";
 $l['admin_log_tools_postranking_deleted_edit'] = "Edited deleted character \"{1}\" (#{2})";
 $l['admin_log_tools_postranking_deleted_delete'] = "Removed deleted character \"{1}\" (#{2})";
+$l['admin_log_tools_postranking_deleted_add_all'] = "Added {1} deleted characters in bulk";
 
 // Tabs
 $l['postranking_tab_list'] = "Rankings";
@@ -148,9 +149,14 @@ $l['postranking_deleted_info_auto'] = "automatically on {1}";
 $l['postranking_deleted_info_manual'] = "by hand on {1}";
 $l['postranking_deleted_info_old_uid'] = "Former user ID: {1}";
 $l['postranking_deleted_unmapped_title'] = "Names from deleted accounts without an entry";
-$l['postranking_deleted_unmapped_desc'] = "Posts of deleted accounts (user ID 0) in the forums of your rankings whose name has no entry yet, most posts first. Use Assign to add the name with its main account.";
+$l['postranking_deleted_unmapped_desc'] = "Posts of deleted accounts (user ID 0) in the forums of your rankings whose name has no entry yet, most posts first. Use Assign to add a name with its main account, or the button below the table to add all names at once without assignment.";
 $l['postranking_deleted_unmapped_none'] = "Every name from deleted accounts in your ranking forums is assigned.";
 $l['postranking_deleted_assign'] = "Assign";
+$l['postranking_deleted_add_all'] = "Add all names";
+$l['postranking_deleted_add_all_confirm'] = "Add {1} names without main account and player name? Their posts will then count in every ranking that includes deleted characters. Names of guests may be among them. You can only undo this by deleting the entries one by one.";
+$l['postranking_deleted_add_all_skipped'] = "{1} names already have an entry with a limited post period and are left out; assign them one by one.";
+$l['postranking_deleted_add_all_done'] = "{1} names have been added.";
+$l['postranking_deleted_add_all_none'] = "There is no name that can be added in bulk. Assign the remaining names one by one.";
 $l['postranking_deleted_form_title'] = "Deleted character";
 $l['postranking_deleted_form_name'] = "Name";
 $l['postranking_deleted_form_name_desc'] = "Exactly as it appears as the author of the old posts.";

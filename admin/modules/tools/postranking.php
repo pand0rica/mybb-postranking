@@ -688,6 +688,37 @@ if ($action === 'deleted_delete') {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Deleted characters: add all unmapped names (first POST = confirmation, confirm=1 = add)
+// ---------------------------------------------------------------------------------------------
+if ($action === 'deleted_add_all') {
+    // The ACP verifies the post key of every POST request.
+    if ($mybb->request_method !== 'post' || $mybb->get_input('no') || !postranking_has_deleted_table()) {
+        admin_redirect($deleted_url);
+    }
+
+    $bulk = postranking_get_bulk_names();
+    if (empty($bulk['names'])) {
+        flash_message($lang->postranking_deleted_add_all_none, 'error');
+        admin_redirect($deleted_url);
+    }
+
+    if ($mybb->get_input('confirm', MyBB::INPUT_INT) === 1) {
+        $added = postranking_add_unmapped_names($bulk['names']);
+        postranking_clear_index_cache();
+        log_admin_action($added);
+        flash_message($lang->sprintf($lang->postranking_deleted_add_all_done, my_number_format($added)), 'success');
+        admin_redirect($deleted_url);
+    }
+
+    $message = $lang->sprintf($lang->postranking_deleted_add_all_confirm, my_number_format(count($bulk['names'])));
+    if ($bulk['skipped'] > 0) {
+        $message .= ' ' . $lang->sprintf($lang->postranking_deleted_add_all_skipped, my_number_format($bulk['skipped']));
+    }
+    $page->output_confirm_action('index.php?module=tools-postranking&amp;action=deleted_add_all&amp;confirm=1', $message);
+    exit;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Deleted characters: add / edit
 // ---------------------------------------------------------------------------------------------
 if ($action === 'deleted_add' || $action === 'deleted_edit') {
@@ -923,6 +954,13 @@ if ($action === 'deleted') {
         $table->construct_row();
     }
     $table->output($lang->postranking_deleted_unmapped_title);
+
+    // Without a ranking the list covers all forums: no bulk action then.
+    if (!empty($unmapped) && !empty(postranking_db_get_rankings(false))) {
+        $form = new Form('index.php?module=tools-postranking&amp;action=deleted_add_all', 'post');
+        $form->output_submit_wrapper([$form->generate_submit_button($lang->postranking_deleted_add_all)]);
+        $form->end();
+    }
 
     $page->output_footer();
     exit;
