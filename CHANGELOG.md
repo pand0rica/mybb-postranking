@@ -10,6 +10,9 @@ All notable changes to this plugin are documented here. Format based on
 - Deleted characters: button **Add all names** adds every unmapped name at once, without main account
   and player name.
 
+### Fixed
+- Explanation text on the overview page: deleted characters do not need an assigned account to count.
+
 ## [1.0.0] – 2026-12-03
 
 First public release.
