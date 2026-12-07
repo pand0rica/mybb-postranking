@@ -4,6 +4,12 @@ All notable changes to this plugin are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Deleted characters: button **Add all names** adds every unmapped name at once, without main account
+  and player name.
+
 ## [1.0.0] – 2026-12-03
 
 First public release.

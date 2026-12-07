@@ -32,6 +32,7 @@ $l['admin_log_tools_postranking_rebuild'] = "Zeichen-Cache neu aufgebaut ({1} Be
 $l['admin_log_tools_postranking_deleted_add'] = "Gelöschten Chara \"{1}\" (#{2}) eingetragen";
 $l['admin_log_tools_postranking_deleted_edit'] = "Gelöschten Chara \"{1}\" (#{2}) bearbeitet";
 $l['admin_log_tools_postranking_deleted_delete'] = "Gelöschten Chara \"{1}\" (#{2}) entfernt";
+$l['admin_log_tools_postranking_deleted_add_all'] = "{1} gelöschte Charas gesammelt eingetragen";
 
 // Tabs
 $l['postranking_tab_list'] = "Ranglisten";
@@ -148,9 +149,14 @@ $l['postranking_deleted_info_auto'] = "automatisch am {1}";
 $l['postranking_deleted_info_manual'] = "von Hand am {1}";
 $l['postranking_deleted_info_old_uid'] = "Ehemalige User-ID: {1}";
 $l['postranking_deleted_unmapped_title'] = "Namen gelöschter Accounts ohne Eintrag";
-$l['postranking_deleted_unmapped_desc'] = "Beiträge gelöschter Accounts (User-ID 0) in den Foren deiner Ranglisten, deren Name noch keinen Eintrag hat, die meisten Beiträge zuerst. Mit Zuordnen trägst du den Namen samt Hauptaccount ein.";
+$l['postranking_deleted_unmapped_desc'] = "Beiträge gelöschter Accounts (User-ID 0) in den Foren deiner Ranglisten, deren Name noch keinen Eintrag hat, die meisten Beiträge zuerst. Mit Zuordnen trägst du einen Namen samt Hauptaccount ein, mit dem Knopf unter der Tabelle alle Namen auf einmal ohne Zuordnung.";
 $l['postranking_deleted_unmapped_none'] = "Alle Namen gelöschter Accounts in den Foren deiner Ranglisten sind zugeordnet.";
 $l['postranking_deleted_assign'] = "Zuordnen";
+$l['postranking_deleted_add_all'] = "Alle Namen übernehmen";
+$l['postranking_deleted_add_all_confirm'] = "{1} Namen ohne Hauptaccount und Spielname eintragen? Ihre Beiträge zählen dann in den Ranglisten mit, die gelöschte Charas einbeziehen. Darunter können auch Namen von Gästen sein. Rückgängig machen kannst du das nur, indem du die Einträge einzeln entfernst.";
+$l['postranking_deleted_add_all_skipped'] = "{1} Namen haben schon einen Eintrag mit begrenztem Zeitraum und werden ausgelassen; ordne sie einzeln zu.";
+$l['postranking_deleted_add_all_done'] = "{1} Namen wurden eingetragen.";
+$l['postranking_deleted_add_all_none'] = "Es gibt keinen Namen, der sich gesammelt übernehmen lässt. Ordne die verbliebenen Namen einzeln zu.";
 $l['postranking_deleted_form_title'] = "Gelöschter Chara";
 $l['postranking_deleted_form_name'] = "Name";
 $l['postranking_deleted_form_name_desc'] = "Genau so, wie er bei den alten Beiträgen als Autor*in steht.";

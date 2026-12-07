@@ -123,6 +123,10 @@ When MyBB deletes an account without its posts, the posts keep the old name but 
   The upper table lists all entries (name, main account, player name, post period, posts, origin)
   with **Edit** and **Delete** in the options menu. The lower table lists names of deleted accounts
   in your ranking forums that have no entry yet – **Assign** opens the form with the name filled in.
+- **All at once:** the button **Add all names** below the lower table (shown once a ranking exists)
+  adds every listed name without main account and player name, after a confirmation. Use this after
+  installing on a board that already has deleted accounts. Names of guests are included. Names that
+  already have an entry with a limited post period are left out.
 
 Fields of a deleted character: **Name** (exactly as shown as author of the old posts), **Main account**
 (user name; empty = the character counts as a person of its own), **Player name** (shown in rankings

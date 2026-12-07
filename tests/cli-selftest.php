@@ -445,6 +445,16 @@ if (!$db->table_exists('postranking_deleted')) {
     check('unmapped names list W', 1, $unmapped['SELFTEST_W'] ?? null);
     check('unmapped names skip mapped X', false, isset($unmapped['SELFTEST_X']));
 
+    // Bulk add, restricted to fixture names so that real names of the board stay untouched.
+    check('bulk add: only names without entry', 1, postranking_add_unmapped_names(['SELFTEST_W', 'SELFTEST_X', '']));
+    $entry_w = postranking_db_get_deleted_by_name('SELFTEST_W');
+    check('bulk add: entry without owner, player, groups and period', [0, '', 0, 0, 0, 'manual'], $entry_w === null ? null : [
+        $entry_w['main_uid'], $entry_w['player_name'], $entry_w['usergroup'], $entry_w['post_from'], $entry_w['post_to'], $entry_w['source'],
+    ]);
+    check('bulk add: second run adds nothing', 0, postranking_add_unmapped_names(['SELFTEST_W']));
+    // Later checks expect W without an entry.
+    postranking_db_delete_deleted((int)($entry_w['id'] ?? 0));
+
     // Frontend: share bar with a hatched segment for the deleted character.
     $lang->load('postranking');
     $result = postranking_aggregate_ranking($ranking_player, '');

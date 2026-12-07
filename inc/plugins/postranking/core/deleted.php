@@ -582,3 +582,51 @@ function postranking_get_unmapped_names(int $limit = 100): array
 
     return $names;
 }
+
+/**
+ * Unmapped names that can be added in one go. Names that already have an entry (limited to a post
+ * period that does not cover all their posts) are left out: a second entry without a period would
+ * overlap it and count posts twice.
+ *
+ * @return array names (list of user names), skipped (number of names left out)
+ */
+function postranking_get_bulk_names(): array
+{
+    $names = [];
+    $skipped = 0;
+    foreach (postranking_get_unmapped_names(100000) as $item) {
+        if (empty(postranking_db_get_deleted_entries_by_name($item['username']))) {
+            $names[] = $item['username'];
+        } else {
+            ++$skipped;
+        }
+    }
+
+    return ['names' => $names, 'skipped' => $skipped];
+}
+
+/**
+ * Adds one entry without main account, player name and post period per name, like entries added by
+ * hand. Names that already have an entry are ignored.
+ *
+ * @param array $names User names as stored in posts.username.
+ * @return int Number of added entries.
+ */
+function postranking_add_unmapped_names(array $names): int
+{
+    if (!postranking_has_deleted_table()) {
+        return 0;
+    }
+
+    $added = 0;
+    foreach ($names as $name) {
+        $name = (string)$name;
+        if ($name === '' || !empty(postranking_db_get_deleted_entries_by_name($name))) {
+            continue;
+        }
+        postranking_db_save_deleted(['username' => $name, 'deleted_at' => TIME_NOW, 'source' => 'manual']);
+        ++$added;
+    }
+
+    return $added;
+}
