@@ -17,6 +17,7 @@ other way round.
 | `inc/plugins/postranking/templates/postranking_page.tpl` | Counting note uses `.h4w-muted`. | `postranking_page` |
 | `inc/plugins/postranking/templates/postranking_summary.tpl` | Font Awesome 6 icon `fa-solid fa-ranking-star` before "Achieved together" (the board loads Font Awesome 6). | `postranking_summary` |
 | `inc/plugins/postranking/templates/postranking_stats.tpl` | Same icon before "What we have written together" on the overview page. | `postranking_stats` |
+| `inc/languages/*/postranking.lang.php` (`postranking_intro_default`) | Shorter sentence about deleted characters: on this board all of them are listed and every ranking includes them. | - |
 
 ## Index injection
 

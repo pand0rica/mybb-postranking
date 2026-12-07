@@ -53,4 +53,4 @@ $l['postranking_intro_default'] = "This page shows how much is being written. Ea
 
 Some rankings list every character on its own, others add up all characters of one person. In that case a bar below the name shows how the total splits between the characters; click it to open the list.
 
-Every ranking has its own period, for example a calendar year or a month. Pick earlier years or months in the ranking under [i]Select period[/i]. The ranking also says whether HTML, MyCode and spaces are counted. Posts of characters that have been deleted since still count if they are assigned to an account.";
+Every ranking has its own period, for example a calendar year or a month. Pick earlier years or months in the ranking under [i]Select period[/i]. The ranking also says whether HTML, MyCode and spaces are counted. Posts of characters that have been deleted since count as well.";

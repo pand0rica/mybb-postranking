@@ -53,4 +53,4 @@ $l['postranking_intro_default'] = "Hier siehst du, wie viel geschrieben wird. Ge
 
 Manche Ranglisten werten jeden Chara für sich, andere fassen alle Charas einer Person zusammen. Dann zeigt ein Balken unter dem Namen, wie viel auf welchen Chara entfällt; ein Klick darauf öffnet die Liste der Charas.
 
-Jede Rangliste hat ihren eigenen Zeitraum, zum Beispiel ein Kalenderjahr oder einen Monat. Frühere Jahre oder Monate wählst du in der Rangliste über [i]Zeitraum wählen[/i]. Dort steht auch, ob HTML, MyCode und Leerzeichen mitgezählt werden. Beiträge von Charas, die inzwischen gelöscht wurden, zählen weiter, wenn sie einem Account zugeordnet sind.";
+Jede Rangliste hat ihren eigenen Zeitraum, zum Beispiel ein Kalenderjahr oder einen Monat. Frühere Jahre oder Monate wählst du in der Rangliste über [i]Zeitraum wählen[/i]. Dort steht auch, ob HTML, MyCode und Leerzeichen mitgezählt werden. Auch Beiträge von inzwischen gelöschten Charas zählen mit.";
